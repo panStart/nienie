@@ -376,7 +376,7 @@ void main(){
   let startZ = 0,
     endZ = 34
   const iso = 0.79
-  function surface() {
+  function surface(packed) {
     juice.uniforms.flavor.value = flavor
     let ly = stride - 1,
       lz = 35,
@@ -422,6 +422,9 @@ void main(){
     rowMin.fill(stride)
     rowMax.fill(-1)
     const spread = 0.22 + 0.039 * (volume - 1) + 0.032 * cohesion + (flavor === 3 ? 0.02 * water : 0)
+    // A sparse mold (e.g. two skewers) has about half as many samples
+    // covering the same pouch. Widen their kernels only while packed.
+    const spacing = packed ? clamp(sqrt(780 / P.length), 1, 1.4) : 1
     const bodyMass = 1.11 + 0.21 * (volume - 1)
     for (let i = 0; i < P.length + plume.length; i++) {
       const jet = i >= P.length,
@@ -457,7 +460,7 @@ void main(){
           : drop
             ? 0.178 + 0.065 * p.drop
             : p.loose
-              ? spread * (1 - 0.128 * crystal) * (tissue ? 0.84 + 0.12 * p.worked : 1)
+              ? spacing * spread * (1 - 0.128 * crystal) * (tissue ? 0.84 + 0.12 * p.worked : 1)
               : 0.218) / unit
       const r = min(6.58, radius * (1 + 0.47 * squash + pool * (0.32 - 0.14 * water)))
       const rz = (radius * (1 + 0.048 * pool)) / (1 + 0.84 * squash + 0.21 * pool),
@@ -642,6 +645,7 @@ void main(){
 
   let owner = null,
     revision = -1,
+    wasPacked = false,
     volume = 1,
     released = false,
     dyeOwner = null,
@@ -690,11 +694,13 @@ void main(){
     u.recipe.value.set(+isOrange, +!m.naturalColor, m.mix, +m.keys)
     flavor = m.mode
     volume = m.volume
-    if (owner !== body || revision !== body.version) {
+    const packed = !!(released && t.bagged && tissue)
+    if (owner !== body || revision !== body.version || wasPacked !== packed) {
+      wasPacked = packed
       owner = body
       revision = body.version
       if (slush > 0.26 && (!tissue || tissue.surface === 2)) frost.update(P, solids)
-      surface()
+      surface(packed)
     }
     fibers.update(body, tissue)
   }

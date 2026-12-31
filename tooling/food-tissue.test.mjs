@@ -2,6 +2,8 @@
 // node --test tooling/food-tissue.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { bagFrac, subjectFrac } from '../catalog.js'
+import { seal } from '../pouchSpace.js'
 import { createToy } from '../toy.js'
 import { defaults, resolve } from '../feel.js'
 import { tension } from '../foodTissue.js'
@@ -90,3 +92,44 @@ test('stock profiles do not override custom fillings or unrelated toys', () => {
   }
   assert.equal(resolve(0, null, defaults(0), [1, 1, 1]).tissue, undefined)
 })
+
+for (const [item, taps] of cases) {
+  test('released filling reaches the four seals and remains draggable for ' + item, () => {
+    let now = 0
+    const toy = createToy(item, null, 0, {
+      clock: () => now, sound, shake: noop, discover: noop, collect: noop,
+      finish: noop, speech: () => false, wrapped: () => true,
+    })
+    const body = toy.pulp
+    const step = (n) => {
+      for (let j = 0; j < n; j++) toy.tick(now += 1000 / 60, 1 / 60)
+    }
+    const initial = body.size()
+    for (let i = 0; i < taps; i++) {
+      assert.equal(body.size(), initial)
+      toy.single(i ? 0 : 0.02, i ? 0 : -0.06, 0.09)
+      step(2)
+    }
+    const edge = seal * bagFrac / subjectFrac(item)
+    assert.ok(body.size() > initial && body.size() < edge)
+    step(78)
+    assert.ok(Math.abs(body.size() - edge) < 1e-6)
+    for (const x of [-0.88, 0, 0.88]) {
+      for (const y of [-0.88, 0, 0.88]) {
+        assert.ok(body.hit(x * edge, y * edge), 'empty area at ' + [x, y])
+      }
+    }
+    assert.ok(toy.down(1, -edge * 0.83, -edge * 0.83, 0.04))
+    toy.move(1, -edge, -edge)
+    step(3)
+    assert.equal(body.grip.get(1)?.x, -edge)
+    assert.equal(body.grip.get(1)?.y, -edge)
+    toy.up(1)
+    toy.toggleWrap()
+    step(1)
+    assert.ok(body.size() <= initial)
+    toy.toggleWrap()
+    step(1)
+    assert.ok(Math.abs(body.size() - edge) < 1e-6)
+  })
+}

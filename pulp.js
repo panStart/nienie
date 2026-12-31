@@ -1,3 +1,4 @@
+import { packedExtent, planFill } from './pouchFill.js'
 import { seedFibers, exposeFibers, tension } from './foodTissue.js'
 import { makeDye } from './dye.js'
 import { makeSpurt } from './spurt.js'
@@ -106,7 +107,11 @@ export function makePulp(item, m, zones, bagged, sound) {
     const margin = m.dry ? 0.108 : 0.073 + 0.032 * m.water - 0.033 * m.cohesion
     return 1 - margin * fall(age / 0.41)
   }
-  const size = () => zoom() * scale
+  const extent = packedExtent(item)
+  const spreadTime = 0.46, releaseTime = 0.88
+  let filled = false, fill = null, fillTime = 0
+  const inPouch = () => final && m.tissue && bagged()
+  const size = () => inPouch() ? scale + (extent - scale) * fall(fillTime / spreadTime) : zoom() * scale
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const key = (p) => floor(13 + p.x / 0.19) + 26 * floor(13 + p.y / 0.19) + 676 * floor(1 + p.z / 0.19)
   function hash() {
@@ -1114,6 +1119,11 @@ export function makePulp(item, m, zones, bagged, sound) {
       }
     }
   }
+  function confine(p, edge) {
+    p.x = clamp(p.x, -edge, edge)
+    const y = project(p) - offset
+    p.y += (clamp(y, -edge, edge) - y) / ct
+  }
   function solve(step, h) {
     const tissue = m.tissue
     const fluid = tissue ? tissue.surface === 2 : m.mode === 3 || m.mode === 7,
@@ -1153,6 +1163,11 @@ export function makePulp(item, m, zones, bagged, sound) {
     const waterGap = (0.114 - 0.018 * m.water + 0.009 * bind) * m.packing
     const packed = bagged(),
       s0 = size()
+    const filling = packed && final && tissue
+    const edge = extent / s0
+    const pressure = fill
+      ? (tissue.spray ? 0.21 : 0.46) * fall(fillTime * 7) * fall((releaseTime - fillTime) * 5) * step
+      : 0
     const grit = m.grains
     const dough = m.mode === 5 || m.mode === 2 || string || grit > 0.27
     const supported = (scratched || displaced) && !final && !torn && grip.size < 2
@@ -1213,6 +1228,16 @@ export function makePulp(item, m, zones, bagged, sound) {
           p.px = p.x - (p.x - p.px) * 0.36
           p.py = p.y - (p.y - p.py) * 0.36
         }
+      }
+    }
+    if (pressure) {
+      for (const target of fill) {
+        const p = target.p
+        if (p.ray || p.drop || p.traction || p.delay > 0) continue
+        const force = pressure * (1 - 0.26 * p.level)
+        p.z -= max(0, p.z - 0.48 - 0.24 * p.level) * force * 0.24
+        p.x += (target.x - p.x) * force
+        p.y += (target.y + offset - project(p)) * force / ct
       }
     }
     if (fibers.length) tension(fibers, step)
@@ -1393,7 +1418,7 @@ export function makePulp(item, m, zones, bagged, sound) {
         // this step's displacement and never refers to the old mold.
         if (dough && p.loose && p.flight <= 0 && p.delay <= 0 && p.pz < 0.19) {
           const stick =
-            fall((0.19 - p.pz) * 9.3) *
+            (1 - min(1, pressure * 3)) * fall((0.19 - p.pz) * 9.3) *
             (0.53 + 0.36 * bind) *
             (1 - p.traction) *
             (1 - (m.type === 'cream' || m.type === 'ice' ? 0.18 : 0.59) * p.shear)
@@ -1437,7 +1462,11 @@ export function makePulp(item, m, zones, bagged, sound) {
             p.y -= drag * p.y
           }
         }
-        if (packed) {
+        if (filling) {
+          // Limit in projected coordinates, not raw mesh Y. The bag shader
+          // softens the last few pixels inside the same seal.
+          confine(p, edge)
+        } else if (packed) {
           p.x = clamp(p.x, -1.046, 1.046)
           p.y = clamp(p.y, -1.058, 1.058)
         } else {
@@ -1454,6 +1483,14 @@ export function makePulp(item, m, zones, bagged, sound) {
       }
     }
     for (const g of grip.values()) pinToHand(g, 0.82)
+    if (filling && grip.size) {
+      // A two-finger pin runs after the solver. Keep even those anchors
+      // touchable at the weld instead of letting them slide off-screen.
+      for (const g of grip.values()) {
+        if (g.sweeping) continue
+        for (const { p } of g.pts) confine(p, edge)
+      }
+    }
     // Suppress residual contact noise once the pressure has dissipated.
     // This acts only on the unused part of the time step, never on the
     // finger displacement, jet or the initial recoil.
@@ -1480,6 +1517,20 @@ export function makePulp(item, m, zones, bagged, sound) {
   }
   function tick(dt, h) {
     if (!P.length) return false
+    if (inPouch()) {
+      if (!filled) {
+        filled = true
+        fill = planFill(P, project)
+        active = max(active, 1.1)
+      }
+      fillTime = min(releaseTime, fillTime + dt)
+      // Release the pressure after the initial squeeze. Do not refill holes
+      // made by a subsequent pull, or drag a player's stroke back into place.
+      if (fillTime >= releaseTime || torn || (h?.after && h.travel > 0.02)) fill = null
+    } else if (filled) {
+      fill = null
+      fillTime = releaseTime
+    }
     now += dt
     age += dt
     quiet += dt

@@ -4,12 +4,13 @@
 // pouchK = item box / bag box, so the weld wall in item coordinates is
 // 0.388/pouchK. This keeps round items round and lets kneaded pulp spread
 // to fill the whole bag instead of stopping at a small square.
+export const seal = 0.388
 let pouchK = 1,
-  wall = 0.388,
+  wall = seal,
   cushion = 0.048
 export function setPouchScale(k) {
   pouchK = Math.max(0.2, Math.min(1, k || 1))
-  wall = 0.388 / pouchK
+  wall = seal / pouchK
   cushion = 0.048 / pouchK
 }
 export const pouchWall = () => wall
