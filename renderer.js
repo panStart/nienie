@@ -142,13 +142,13 @@ export function createRenderer(canvas) {
   // Pass those values through unchanged both on screen and in the slide buffers.
   function paperMaterial(source) {
     return new ShaderMaterial({
-      uniforms: { source: { value: source } },
+      uniforms: { source: { value: source }, opacity: { value: 1 } },
       depthTest: false,
       depthWrite: false,
       vertexShader:
         'varying vec2 coords; void main(){coords=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader:
-        'varying vec2 coords; uniform sampler2D source; void main(){gl_FragColor=texture2D(source,coords);}',
+        'varying vec2 coords; uniform sampler2D source; uniform float opacity; void main(){vec4 c=texture2D(source,coords);gl_FragColor=vec4(c.rgb,c.a*opacity);}',
     })
   }
 
@@ -472,9 +472,11 @@ export function createRenderer(canvas) {
   function slide(outgoing, incoming, offset, draw, ui, t, w, h) {
     if (!cards) {
       const layer = new Scene()
-      const pages = [0, 1].map(() => {
+      const pages = [0, 1].map((i) => {
         const target = new WebGLRenderTarget(1, 1)
         const mesh = new Mesh(new PlaneGeometry(2, 2), paperMaterial(target.texture))
+        mesh.material.transparent = true
+        mesh.renderOrder = i
         layer.add(mesh)
         return { target, mesh }
       })
@@ -497,9 +499,30 @@ export function createRenderer(canvas) {
         renderer.setRenderTarget(null)
       }
     }
-    pages[0].mesh.position.y = -2 * offset
-    pages[1].mesh.position.y = 2 * (Math.sign(offset) - offset)
+    // 只切换中间样本区：旧实现把整页（背景/页眉/按钮/提示）截图成两张
+    // 全屏卡片一起滑动，所以点「下一个」像整个页面在换。现在先静止画
+    // 一遍当前页作底（页眉/按钮/背景/提示全程不动），再用 scissor 把
+    // 过渡裁剪在中间袋子区内：新样本在区内淡入并轻微滑入，旧样本淡出
+    // 滑出。两张卡片背景对齐，淡入淡出不会露出矩形边。
+    const L = ui.playLayout()
+    const topFrac = Math.max(0, L.areaTop / ui.H)
+    const bottomFrac = Math.min(1, (L.hintY - 10) / ui.H)
+    const regionH = Math.max(0.1, bottomFrac - topFrac)
+    const progress = Math.min(1, Math.abs(offset))
+    const dir = Math.sign(offset) || 1
+    pages[0].mesh.position.y = 0
+    pages[0].mesh.material.uniforms.opacity.value = 1
+    pages[1].mesh.visible = false
     renderer.render(layer, camera)
+    pages[1].mesh.visible = true
+    pages[0].mesh.position.y = -dir * progress * 0.06
+    pages[1].mesh.position.y = dir * (1 - progress) * 0.06
+    pages[1].mesh.material.uniforms.opacity.value = progress
+    renderer.setScissorTest(true)
+    renderer.setScissor(0, h * (1 - bottomFrac), w, h * regionH)
+    renderer.render(layer, camera)
+    renderer.setScissorTest(false)
+    pages[1].mesh.material.uniforms.opacity.value = 1
   }
   function resize(w, h) {
     // 尽量贴近屏幕原生像素密度（上限 3x），再用总像素预算兜底高分辨率屏的填充率

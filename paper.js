@@ -678,9 +678,10 @@ export function makePaper(view) {
     const stretch = Math.sin(Math.PI * tp) * 5 * Math.abs(toggleTo - toggleFrom)
     const px = x + 1.6 + togglePos * half - stretch / 2,
       pw = half - 3.2 + stretch,
-      ph = height - 3.2,
-      py = y + 1.6
-    rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(190,40,85,0.22)')
+      // 活跃暗色椭圆上下严格居中：上下边距相等、中心与文字中心重合，
+      // 不再加向下偏移的投影（旧投影底边探出按钮面，看着偏下不居中）
+      ph = height - 4.4,
+      py = y + (height - ph) / 2
     // 选中段只比底面深一档同色系，靠明暗区分状态，不引入新颜色
     const ag = linGrad(0, py, 0, py + ph, [[0, '#f75c84'], [1, '#ee3f6c']])
     rect(px, py, pw, ph, ph / 2, ag)
