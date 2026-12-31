@@ -440,6 +440,8 @@ export function createRenderer(canvas) {
     renderer.setSize(w, h, false)
     // 纸面 UI 直接按 WebGL 实际缓冲分辨率绘制，纹理与像素 1:1，避免二次缩放发糊
     if (underlay.width !== canvas.width || underlay.height !== canvas.height) {
+      // WebGL2 不可变纹理：改尺寸前先 dispose 释放旧纹理，再按新尺寸重传，避免 GL_INVALID_VALUE
+      uiTexture.dispose()
       underlay.width = canvas.width
       underlay.height = canvas.height
       uiTexture.needsUpdate = true

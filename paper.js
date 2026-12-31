@@ -37,6 +37,30 @@ export function makePaper(view) {
     helpOpen = false,
     bgCache = null,
     bgKey = ''
+  // 渐变缓存：相同参数的渐变只创建一次并复用，避免每帧新建（抖音容器 per-frame-gradient-churn 阻断）
+  const gradCache = new Map()
+  const gradKey = (kind, coords, stops) =>
+    kind + coords.map((n) => Math.round(n * 100) / 100).join(',') + '|' + stops.flat().join(',')
+  function linGrad(x0, y0, x1, y1, stops) {
+    const key = gradKey('L', [x0, y0, x1, y1], stops)
+    let g = gradCache.get(key)
+    if (!g) {
+      g = c.createLinearGradient(x0, y0, x1, y1)
+      for (const [o, col] of stops) g.addColorStop(o, col)
+      gradCache.set(key, g)
+    }
+    return g
+  }
+  function radGrad(x0, y0, r0, x1, y1, r1, stops) {
+    const key = gradKey('R', [x0, y0, r0, x1, y1, r1], stops)
+    let g = gradCache.get(key)
+    if (!g) {
+      g = c.createRadialGradient(x0, y0, r0, x1, y1, r1)
+      for (const [o, col] of stops) g.addColorStop(o, col)
+      gradCache.set(key, g)
+    }
+    return g
+  }
 
   function layout(width, height, snap, scene) {
     w = width
@@ -241,26 +265,19 @@ export function makePaper(view) {
       rect(x, y + 3.6, bw, bh + 0.6, r, 'rgba(170,55,95,0.3)')
       rect(x, y + 2.0, bw, bh, r, '#d94f7a88')
       rect(x + 1, y + 1.0, bw - 2, bh, r, '#c93e69')
-      const g = c.createLinearGradient(0, y, 0, y + bh)
-      g.addColorStop(0, '#ffa9bd')
-      g.addColorStop(0.55, '#ff87a2')
-      g.addColorStop(1, '#ff5c82')
+      const g = linGrad(0, y, 0, y + bh, [[0, '#ffa9bd'], [0.55, '#ff87a2'], [1, '#ff5c82']])
       rect(x, y, bw, bh, r, g)
       gloss(x, y + 2.4, bw, bh, 0.5)
     } else if (lit) {
       rect(x, y + 3.0, bw, bh, r, 'rgba(190,85,120,0.28)')
       rect(x, y + 1.8, bw, bh, r, '#e08aa5')
-      const g = c.createLinearGradient(0, y, 0, y + bh)
-      g.addColorStop(0, '#fff4f8')
-      g.addColorStop(1, '#ffc6d4')
+      const g = linGrad(0, y, 0, y + bh, [[0, '#fff4f8'], [1, '#ffc6d4']])
       rect(x, y, bw, bh, r, g, '#ff5d7e', 1.8)
       gloss(x, y + 2.6, bw, bh, 0.65)
     } else {
       rect(x, y + 3.0, bw, bh, r, 'rgba(190,85,120,0.22)')
       rect(x, y + 1.8, bw, bh, r, '#e3a3b8')
-      const g = c.createLinearGradient(0, y, 0, y + bh)
-      g.addColorStop(0, '#ffffff')
-      g.addColorStop(1, '#ffe9ef')
+      const g = linGrad(0, y, 0, y + bh, [[0, '#ffffff'], [1, '#ffe9ef']])
       rect(x, y, bw, bh, r, g, '#f0b5c6', 1.2)
       gloss(x, y + 2.6, bw, bh, 0.65)
     }
@@ -347,11 +364,7 @@ export function makePaper(view) {
     g.save()
     g.translate(w * 0.5, h * 0.44)
     g.scale(w * 0.53, h * 0.68)
-    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 1)
-    glow.addColorStop(0, '#fff3f6')
-    glow.addColorStop(0.08, '#fff3f6')
-    glow.addColorStop(0.53, '#fff2f5bb')
-    glow.addColorStop(1, '#fff2f500')
+    const glow = radGrad(0, 0, 0, 0, 0, 1, [[0, '#fff3f6'], [0.08, '#fff3f6'], [0.53, '#fff2f5bb'], [1, '#fff2f500']])
     g.fillStyle = glow
     g.fillRect(-3, -3, 6, 6)
     g.restore()
@@ -460,10 +473,7 @@ export function makePaper(view) {
     c.ellipse(0.5, 3.4, 11.8, 10.7, 0, 0, 6.284)
     c.fillStyle = '#cc466b'
     c.fill()
-    const bg = c.createRadialGradient(-4.4, -0.6, 1.2, 0, 1.6, 13.6)
-    bg.addColorStop(0, '#ffd9e0')
-    bg.addColorStop(0.45, '#ff92a6')
-    bg.addColorStop(1, '#ef4f77')
+    const bg = radGrad(-4.4, -0.6, 1.2, 0, 1.6, 13.6, [[0, '#ffd9e0'], [0.45, '#ff92a6'], [1, '#ef4f77']])
     c.beginPath()
     c.ellipse(0, 1.6, 11.7, 10.7, 0, 0, 6.284)
     c.fillStyle = bg
@@ -514,10 +524,7 @@ export function makePaper(view) {
       c.scale(0.34 + 0.66 * open, 0.58 + 0.42 * open)
       c.translate(0, 6.6)
       c.globalAlpha = honeyA
-      const honey = c.createRadialGradient(-0.4, -8.2, 0.5, 0, -6.6, 7.4)
-      honey.addColorStop(0, '#fff6c2')
-      honey.addColorStop(0.5, '#ffd166')
-      honey.addColorStop(1, '#ffad3d')
+      const honey = radGrad(-0.4, -8.2, 0.5, 0, -6.6, 7.4, [[0, '#fff6c2'], [0.5, '#ffd166'], [1, '#ffad3d']])
       c.beginPath()
       c.moveTo(-2.6, -12.6)
       c.lineTo(-1.0, -10.2)
@@ -595,10 +602,7 @@ export function makePaper(view) {
     c.restore()
     const shellFill = (dir) => {
       const inner = shellInner(dir)
-      const g = c.createLinearGradient(0, -13.2, 0, -1.2)
-      g.addColorStop(0, '#fff4d6')
-      g.addColorStop(0.5, '#ffd58f')
-      g.addColorStop(1, '#ee9f50')
+      const g = linGrad(0, -13.2, 0, -1.2, [[0, '#fff4d6'], [0.5, '#ffd58f'], [1, '#ee9f50']])
       shellPath(dir, inner)
       c.fillStyle = g
       c.fill()
@@ -739,16 +743,15 @@ export function makePaper(view) {
     })
     // 正面渐变
     each((p) => {
-      const g = c.createLinearGradient(0, -p.size * 0.5, 0, p.size * 0.5)
-      if (p.style === 0) {
-        g.addColorStop(0, '#82465c')
-        g.addColorStop(0.55, '#6b3548')
-        g.addColorStop(1, '#542639')
-      } else {
-        g.addColorStop(0, '#ffb6c3')
-        g.addColorStop(0.55, '#ff8ba2')
-        g.addColorStop(1, '#ef5e7d')
-      }
+      const g = linGrad(
+        0,
+        -p.size * 0.5,
+        0,
+        p.size * 0.5,
+        p.style === 0
+          ? [[0, '#82465c'], [0.55, '#6b3548'], [1, '#542639']]
+          : [[0, '#ffb6c3'], [0.55, '#ff8ba2'], [1, '#ef5e7d']],
+      )
       c.fillStyle = g
       c.fillText(p.t, 0, 0)
     })
@@ -826,10 +829,11 @@ export function makePaper(view) {
     c.restore()
     disk(cx, cy + 3.2, r, on ? '#dd6f92' : '#dca4b8')
     disk(cx, cy + 1.9, r, on ? '#f7b0c5' : '#eec2d1')
-    const g = c.createRadialGradient(cx - r * 0.36, cy - r * 0.42, r * 0.12, cx, cy, r * 1.06)
-    g.addColorStop(0, on ? '#ffffff' : '#fffafb')
-    g.addColorStop(0.55, on ? '#fff4f7' : '#fbe9ef')
-    g.addColorStop(1, on ? '#ffdde8' : '#f1d3de')
+    const g = radGrad(cx - r * 0.36, cy - r * 0.42, r * 0.12, cx, cy, r * 1.06, [
+      [0, on ? '#ffffff' : '#fffafb'],
+      [0.55, on ? '#fff4f7' : '#fbe9ef'],
+      [1, on ? '#ffdde8' : '#f1d3de'],
+    ])
     disk(cx, cy, r, g)
     ring(cx, cy, r - 0.8, on ? 'rgba(255,255,255,0.82)' : 'rgba(255,255,255,0.66)', 1.2)
     // 底部内缘暗面，强化凸起体积感
@@ -898,10 +902,7 @@ export function makePaper(view) {
       c.translate(160, y + bagSize * 0.37)
       c.rotate(TILT)
       c.scale(1, 0.3)
-      const g = c.createRadialGradient(0, 0, bagSize * 0.08, 0, 0, bagSize * 0.45)
-      g.addColorStop(0, 'rgba(150,60,95,0.26)')
-      g.addColorStop(0.55, 'rgba(150,60,95,0.10)')
-      g.addColorStop(1, 'rgba(150,60,95,0)')
+      const g = radGrad(0, 0, bagSize * 0.08, 0, 0, bagSize * 0.45, [[0, 'rgba(150,60,95,0.26)'], [0.55, 'rgba(150,60,95,0.10)'], [1, 'rgba(150,60,95,0)']])
       c.fillStyle = g
       c.beginPath()
       c.arc(0, 0, bagSize * 0.45, 0, 6.284)
@@ -965,10 +966,7 @@ export function makePaper(view) {
     rect(x, y + 2.9, width, height, rad, '#d88ba5')
     rect(x, y + 1.5, width, height, rad, '#f5bfd0')
     // 正面渐变与描边
-    const fg = c.createLinearGradient(0, y, 0, y + height)
-    fg.addColorStop(0, '#ffffff')
-    fg.addColorStop(0.6, '#fff6f9')
-    fg.addColorStop(1, '#ffe3eb')
+    const fg = linGrad(0, y, 0, y + height, [[0, '#ffffff'], [0.6, '#fff6f9'], [1, '#ffe3eb']])
     rect(x, y, width, height, rad, fg, '#ffc4d5', 1.1)
     // 顶部高光与底部内阴影
     c.save()
@@ -986,10 +984,7 @@ export function makePaper(view) {
       ph = height - 3.2,
       py = y + 1.6
     rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(90,28,55,0.3)')
-    const ag = c.createLinearGradient(0, py, 0, py + ph)
-    ag.addColorStop(0, '#8f4d67')
-    ag.addColorStop(0.55, '#733850')
-    ag.addColorStop(1, '#5a293e')
+    const ag = linGrad(0, py, 0, py + ph, [[0, '#8f4d67'], [0.55, '#733850'], [1, '#5a293e']])
     rect(px, py, pw, ph, ph / 2, ag)
     c.save()
     c.beginPath()
@@ -1070,10 +1065,7 @@ export function makePaper(view) {
     c.restore()
     rect(sx, ptop + 3.8, pillW, pillH, pillH / 2, '#d98aa4')
     rect(sx, ptop + 2.0, pillW, pillH, pillH / 2, '#f7c3d3')
-    const pg = c.createLinearGradient(0, ptop, 0, ptop + pillH)
-    pg.addColorStop(0, '#ffffff')
-    pg.addColorStop(0.55, '#fff8fa')
-    pg.addColorStop(1, '#ffe4ec')
+    const pg = linGrad(0, ptop, 0, ptop + pillH, [[0, '#ffffff'], [0.55, '#fff8fa'], [1, '#ffe4ec']])
     rect(sx, ptop, pillW, pillH, pillH / 2, pg, '#ffc4d5', 1.2)
     // 顶部高光弧 + 底部内阴影（内缩描边替代裁剪）
     c.save()
@@ -1100,10 +1092,7 @@ export function makePaper(view) {
         c.fill()
         c.restore()
         disk(cx0, cy0 + 2.0, d / 2, '#e57a9b')
-        const g = c.createRadialGradient(cx0 - 4, cy0 - 5, 1, cx0, cy0, d / 2 * 1.05)
-        g.addColorStop(0, '#fff3f7')
-        g.addColorStop(0.6, '#ffd3de')
-        g.addColorStop(1, '#ffadc2')
+        const g = radGrad(cx0 - 4, cy0 - 5, 1, cx0, cy0, (d / 2) * 1.05, [[0, '#fff3f7'], [0.6, '#ffd3de'], [1, '#ffadc2']])
         disk(cx0, cy0, d / 2, g)
         ring(cx0, cy0, d / 2 - 1.1, '#ff5d7e', 2.1)
         c.beginPath()
@@ -1115,10 +1104,7 @@ export function makePaper(view) {
       } else {
         // 未选中：带厚度和内凹感的奶油圆面
         disk(cx0, cy0 + 1.3, d / 2, '#f0c2d2')
-        const g = c.createLinearGradient(0, by, 0, by + d)
-        g.addColorStop(0, '#ffffff')
-        g.addColorStop(0.6, '#fff3f6')
-        g.addColorStop(1, '#f9d9e4')
+        const g = linGrad(0, by, 0, by + d, [[0, '#ffffff'], [0.6, '#fff3f6'], [1, '#f9d9e4']])
         disk(cx0, cy0, d / 2, g)
         ring(cx0, cy0, d / 2 - 0.5, '#ffd0dd', 1.1)
         // 内缩圆弧完全落在圆盘内，无需裁剪
@@ -1144,10 +1130,7 @@ export function makePaper(view) {
     // 立体厚度 + 果冻正面
     disk(rx, cy + 3.4, rr, '#c9345d')
     disk(rx, cy + 1.9, rr, '#f05d84')
-    const rg = c.createRadialGradient(rx - rr * 0.36, cy - rr * 0.42, rr * 0.1, rx, cy, rr * 1.05)
-    rg.addColorStop(0, '#ffd0da')
-    rg.addColorStop(0.55, '#ff93ab')
-    rg.addColorStop(1, '#ff5d81')
+    const rg = radGrad(rx - rr * 0.36, cy - rr * 0.42, rr * 0.1, rx, cy, rr * 1.05, [[0, '#ffd0da'], [0.55, '#ff93ab'], [1, '#ff5d81']])
     disk(rx, cy, rr, rg)
     ring(rx, cy, rr - 0.8, 'rgba(255,255,255,0.8)', 1.4)
     c.beginPath()
@@ -1311,10 +1294,7 @@ export function makePaper(view) {
       bh = 38
     rect(bx, by + 4, bw, bh, 19, 'rgba(170,55,95,0.3)')
     rect(bx, by + 2.2, bw, bh, 19, '#c93e69')
-    const g = c.createLinearGradient(0, by, 0, by + bh)
-    g.addColorStop(0, '#ffa9bd')
-    g.addColorStop(0.55, '#ff87a2')
-    g.addColorStop(1, '#ff5c82')
+    const g = linGrad(0, by, 0, by + bh, [[0, '#ffa9bd'], [0.55, '#ff87a2'], [1, '#ff5c82']])
     rect(bx, by, bw, bh, 19, g)
     rect(bx + 10, by + 3.2, bw - 20, 4.6, 2.3, 'rgba(255,255,255,0.45)')
     c.font = '800 17px ' + font
