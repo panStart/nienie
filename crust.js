@@ -86,11 +86,11 @@ export function drawCentre(c, toy, shade) {
   for (const o of broken) trace(c, o, 1.008)
   c.fillStyle = '#ffffff'
   const g = c.createRadialGradient(x - 0.41 * r, y - 0.52 * r, 0, x, y, r * 1.29)
-  g.addColorStop(0, shade(color, 0.88, light ? 0.31 : 0.2))
+  g.addColorStop(0, shade(color, 0.95, light ? 0.31 : 0.2))
   g.addColorStop(0.43, shade(color, 1, 0.03))
-  g.addColorStop(0.74, shade(color, 0.91, 0.01))
-  g.addColorStop(0.95, shade(color, 0.72, 0.05))
-  g.addColorStop(1, shade(color, 0.87, 0.05))
+  g.addColorStop(0.74, shade(color, 0.97, 0.01))
+  g.addColorStop(0.95, shade(color, 0.88, 0.05))
+  g.addColorStop(1, shade(color, 0.94, 0.05))
   c.globalAlpha = 1
   c.fillStyle = g
   c.fill()
@@ -104,7 +104,7 @@ export function drawCentre(c, toy, shade) {
     const shine = c.createRadialGradient(o.x - 0.009, o.y - 0.01, 0, o.x, o.y, len)
     shine.addColorStop(0, shade(color, 1, light ? 0.38 : 0.23, 0.7))
     shine.addColorStop(0.61, shade(color, 0.97, 0.02, 0.44))
-    shine.addColorStop(1, shade(color, 0.87, 0.01, 0))
+    shine.addColorStop(1, shade(color, 0.94, 0.01, 0))
     c.fillStyle = shine
     c.fillRect(o.x - len, o.y - len, 2 * len, 2 * len)
     if (o.r > 0.73) {

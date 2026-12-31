@@ -506,7 +506,7 @@ export function makePaper(view) {
   function glossyCircle(cx, cy, r, on = true) {
     // 樱花果冻圆钮：柔和投影 + 两层底厚度 + 左上来光径向渐变 + 内缘暗面 + 顶部高光
     c.save()
-    c.fillStyle = 'rgba(160,55,95,0.3)'
+    c.fillStyle = 'rgba(232,130,165,0.15)'
     c.beginPath()
     c.ellipse(cx, cy + r + 1.9, r * 0.9, 3.3, 0, 0, 6.284)
     c.fill()
@@ -642,7 +642,7 @@ export function makePaper(view) {
       half = width / 2,
       rad = height / 2
     c.save()
-    c.fillStyle = 'rgba(160,55,95,0.24)'
+    c.fillStyle = 'rgba(232,130,165,0.13)'
     c.beginPath()
     c.ellipse(x + width / 2, y + height + 2.6, (width / 2) * 0.94, 3, 0, 0, 6.284)
     c.fill()
@@ -668,7 +668,7 @@ export function makePaper(view) {
       pw = half - 3.2,
       ph = height - 3.2,
       py = y + 1.6
-    rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(90,28,55,0.3)')
+    rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(232,130,165,0.18)')
     const ag = linGrad(0, py, 0, py + ph, [[0, '#8f4d67'], [0.55, '#733850'], [1, '#5a293e']])
     rect(px, py, pw, ph, ph / 2, ag)
     c.save()
@@ -743,7 +743,7 @@ export function makePaper(view) {
     // 药丸容器：投影 + 两层底厚度 + 渐变正面 + 高光/内阴影
     const ptop = cy - pillH / 2
     c.save()
-    c.fillStyle = 'rgba(160,55,95,0.28)'
+    c.fillStyle = 'rgba(232,130,165,0.14)'
     c.beginPath()
     c.ellipse(sx + pillW / 2, cy + pillH / 2 + 4.8, (pillW / 2) * 0.95, 4.2, 0, 0, 6.284)
     c.fill()
@@ -771,7 +771,7 @@ export function makePaper(view) {
       if (on) {
         // 选中：凸起的粉色小圆章
         c.save()
-        c.fillStyle = 'rgba(170,55,95,0.32)'
+        c.fillStyle = 'rgba(232,130,165,0.16)'
         c.beginPath()
         c.ellipse(cx0, cy0 + d / 2 - 0.3, (d / 2) * 0.86, 2.4, 0, 0, 6.284)
         c.fill()
@@ -807,7 +807,7 @@ export function makePaper(view) {
     const rx = sx + pillW + btnGap + btnD / 2,
       rr = btnD / 2
     c.save()
-    c.fillStyle = 'rgba(160,55,95,0.3)'
+    c.fillStyle = 'rgba(232,130,165,0.15)'
     c.beginPath()
     c.ellipse(rx, cy + rr + 1.9, rr * 0.9, 3.6, 0, 0, 6.284)
     c.fill()

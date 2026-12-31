@@ -58,7 +58,7 @@ export function bindFilm(THREE) {
  void main(){
    vec4 film=texture2D(cover,tex);
    if(film.a<.03) discard;
-   vec2 fold=(film.rg-.5)*1.79;
+   vec2 fold=(film.rg-.5)*0.82;
    vec2 slope2=slope.xy+fold*(1.-.29*smoothstep(.02,.15,slope.z));
    vec3 n=normalize(vec3(slope2,1.));
    vec2 m=vec2(.862*n.x+.507*n.y,.862*n.y-.507*n.x);
@@ -70,12 +70,12 @@ export function bindFilm(THREE) {
    float fill=box(m-vec2(.321,.105),vec2(.034,.273));
    float dark=box(m-vec2(.243,.112),vec2(.057,.266));
    float ridge=smoothstep(.11,.58,length(fold));
-   float ambient=.023+.071*smoothstep(.16,.38,length(m));
+   float ambient=.045+.05*smoothstep(.16,.38,length(m));
    float glint=box(m-vec2(-.134,-.046),vec2(.009,.109));
-   float light=ambient+window*.44+edge*.33+strip*.39+fill*.35+glint*.117+ridge*.135+film.b*.74;
-   float shade=.135*dark+ridge*.064+.065*smoothstep(.13,.35,m.y);
-   vec3 tone=(vec3(.988,.998,1.)*light+vec3(.19,.125,.096)*shade)/(light+shade);
-   gl_FragColor=vec4(tone,film.a*min(.89,light+shade));
+   float light=ambient+window*.44+edge*.33+strip*.39+fill*.35+glint*.117+ridge*.05+film.b*.55;
+   float shade=.05*dark+ridge*.02+.025*smoothstep(.13,.35,m.y);
+   vec3 tone=(vec3(.988,.998,1.)*light+vec3(.96,.72,.78)*shade)/(light+shade);
+   gl_FragColor=vec4(tone,film.a*min(.72,light+shade));
  }`
     const a = new Vector4(),
       b = new Vector4(),
