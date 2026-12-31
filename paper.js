@@ -669,8 +669,8 @@ export function makePaper(view) {
     // 立体厚度两层
     rect(x, y + 2.9, width, height, rad, '#d88ba5')
     rect(x, y + 1.5, width, height, rad, '#f5bfd0')
-    // 正面渐变与描边
-    const fg = linGrad(0, y, 0, y + height, [[0, '#ffffff'], [0.6, '#fff6f9'], [1, '#ffe3eb']])
+    // 正面渐变与描边：与「下一个」/重置完全同色同渐变，三钮颜色统一
+    const fg = linGrad(0, y, 0, y + height, [[0, '#ff8fab'], [1, '#ff5d81']])
     rect(x, y, width, height, rad, fg, '#ffc4d5', 1.1)
     // 顶部高光与底部内阴影
     c.save()
@@ -687,9 +687,10 @@ export function makePaper(view) {
       pw = half - 3.2,
       ph = height - 3.2,
       py = y + 1.6
-    rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(232,130,165,0.18)')
-    const ag = linGrad(0, py, 0, py + ph, [[0, '#ff8fab'], [1, '#ff5d81']])
-    rect(px, py, pw, ph, ph / 2, ag)
+    rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(190,40,85,0.22)')
+    // 选中段只比底面深一档同色系，靠明暗区分状态，不引入新颜色
+    const ag = linGrad(0, py, 0, py + ph, [[0, '#f75c84'], [1, '#ee3f6c']])
+    rect(px, py, pw, ph, ph / 2, ag, 'rgba(255,255,255,0.55)', 1)
     c.save()
     c.beginPath()
     c.arc(px + ph / 2, py + ph / 2, ph / 2 - 2.4, Math.PI * 1.14, Math.PI * 1.7)
@@ -701,9 +702,9 @@ export function makePaper(view) {
     c.font = '800 12.5px ' + font
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.fillStyle = bagged ? '#a8748a' : '#fffbfc'
+    c.fillStyle = bagged ? 'rgba(255,251,252,0.72)' : '#fffbfc'
     c.fillText('去袋', x + half / 2, y + height / 2 + 0.6)
-    c.fillStyle = bagged ? '#fffbfc' : '#a8748a'
+    c.fillStyle = bagged ? '#fffbfc' : 'rgba(255,251,252,0.72)'
     c.fillText('装袋', x + half + half / 2, y + height / 2 + 0.6)
     hit('wrap', x, y, width, height)
   }
