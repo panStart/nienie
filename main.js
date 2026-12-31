@@ -8,7 +8,7 @@ import { makeSound } from './sound.js'
 import { createFeed } from './scenes/feed.js'
 import { figureCache } from './cache.js'
 import { rootFor } from './groups.js'
-import { toys, firstItem, regular, displayTitle } from './catalog.js'
+import { toys, firstItem, regular } from './catalog.js'
 import { createGallery } from './gallery.js'
 
 const ready = dy.deferFeedReady()
@@ -58,24 +58,16 @@ function loadActive(toy) {
 }
 function placeholder(toy) {
   paperKey = null
-  ui.begin(toys[firstItem].color)
+  ui.begin(toys[toy?.item ?? firstItem].color)
   const L = ui.playLayout()
-  ui.header({ soundOn: true, vibOn: true }, L.topY + 36)
-  if (!failed && view.images.first && (!toy || toy.item === firstItem)) {
-    // 与真实袋框同尺寸同位置，避免占位帧切到真实渲染时跳动
-    const size = L.bagSize
-    ui.c.drawImage(view.images.first, 160 - size / 2, L.cy - size / 2, size, size)
-    ui.bagToggle(L.toggleY, true)
-    ui.hintText(displayTitle(firstItem) + ' · ' + toys[firstItem].kind, L.nameY, { size: 12.5, cx: 148 })
-    ui.nav({ items: regular, current: firstItem, y: L.navY, resetId: 'again' })
-    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true, size: 12.5 })
-  } else if (toy) {
-    ui.tile(toy.item, 160 - 100, L.cy - 100, 200)
-    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true })
-  } else {
-    ui.brand(L.cy)
-    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY)
-  }
+  const data = game.archive.data
+  // 首帧只画当前版式（背景/页眉/操作排/引导），不画旧占位素材，
+  // 避免真实模型载入前闪现一张旧红薯图；上线与预览走同一路径。
+  ui.header({ soundOn: !data.muted, vibOn: data.haptics !== false }, L.headerY)
+  ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true, size: 12.5 })
+  ui.actionRow(L.toggleY, toy?.bagged ?? true, 'again')
+  if (wanted === 'feed')
+    ui.hintText('进入详情，双手滑着捏更解压', L.guideY, { size: 11.5, cx: 146, color: '#b06a86' })
   view.upload()
   view.paint(null, null, clock(), width, height)
   last = 0
@@ -438,12 +430,6 @@ async function loadFont() {
   }
 }
 loadFont()
-view
-  .first()
-  .then(() => {
-    if (!assets) invalidate(true)
-  })
-  .catch(() => {})
 async function boot() {
   try {
     await view.load()

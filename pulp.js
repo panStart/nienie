@@ -324,11 +324,13 @@ export function makePulp(item, m, zones, bagged, sound) {
       p.kick = 0
       p.ray = null
       if (skin) {
-        const push = compress * w0
+        // 红薯整柱跟随表皮下陷：少向外逃逸，避免皮下掏空形成空气间隙
+        const push = compress * w0 * (item === 100 && !exposed ? 0.72 : 1)
         const outward =
           push *
           (exposed ? 1.25 + 0.69 * m.glide : 0.84 + 0.35 * m.glide) *
-          (m.dry || p.drop ? 1 : 0.24 + 0.76 * fall((p.z - 0.052) * 5.6))
+          (m.dry || p.drop ? 1 : 0.24 + 0.76 * fall((p.z - 0.052) * 5.6)) *
+          (item === 100 && !exposed ? 0.42 : 1)
         p.x += (p.x - pivot.x) * outward
         p.y += (p.y - pivot.y) * outward + push * st * 0.32
         p.z = max(0.057, p.z - push)
@@ -937,7 +939,7 @@ export function makePulp(item, m, zones, bagged, sound) {
         dist = hypot(dx, dy)
       if (!last) {
         // 烤红薯薯肉层较薄，裂口边缘比松脱粒子范围大，会露出空隙；放大松脱范围让薯肉填满裂口
-        const reach = radius * (0.73 + 0.27 * p.level) * (0.92 + 0.16 * p.id) * (item === 100 ? 1.5 : 1)
+        const reach = radius * (0.73 + 0.27 * p.level) * (0.92 + 0.16 * p.id) * (item === 100 ? 1.85 : 1)
         if (dist * scale > reach) continue
       }
       const direction = Math.atan2(p.y, p.x)
@@ -971,6 +973,19 @@ export function makePulp(item, m, zones, bagged, sound) {
       if (!last && !m.dry) {
         p.z = min(1.16, p.z + plug * (0.142 * volume - 0.052) * rise)
         p.mix = max(0.17, p.mix)
+      }
+      if (item === 100 && !last) {
+        // 蜜薯肉黏沙成团：破口时不向外飞散、不延迟，整柱薯肉立刻向裂口
+        // 聚拢并抬升到皮下，填掉皮与肉之间的空气间隙。
+        const pull = 0.16 + 0.22 * p.level
+        p.x += (u - p.x) * pull
+        p.y += ((v - project(p)) * pull) / ct
+        p.z = max(p.z, 0.36 + 0.34 * p.level)
+        p.delay = 0
+        p.flight = 0
+        p.vx *= 0.3
+        p.vy *= 0.3
+        p.vz *= 0.45
       }
       if (last) {
         const speed = 0.87 + 0.21 * cos(fan * 5)

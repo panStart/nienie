@@ -678,7 +678,6 @@ export function createRenderer(canvas) {
     images,
     load,
     loadKeepsakes: webImages ? loadKeepsakes : null,
-    first: () => image('first', false),
     loadToy,
     release,
     slide,

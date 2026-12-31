@@ -135,16 +135,21 @@ void main(){
  float coverage=1.;
  if(hurt.x<.355){
    vec2 uv=vec2(q.x,-q.y)*.342+.5;
-   float lip=smoothstep(.125,.195,hurt.x);
+   // 红薯(food=1)薯肉贴着裂口边缘：低损伤处也保持覆盖，
+   // 不在皮与肉之间留一圈透明空气间隙。
+   float sweet=step(.5,food)*step(food,1.5);
+   float lip=mix(smoothstep(.125,.195,hurt.x),smoothstep(.015,.11,hurt.x),sweet);
    float skin=smoothstep(.085,.36,texture2D(coat,uv).a);
    coverage=mix(skin*max(lip,smoothstep(.14,.86,texture2D(cut,uv).r)),1.,smoothstep(.285,.355,hurt.x));
+   coverage=max(coverage,sweet*smoothstep(.015,.09,hurt.x)*.97);
    if(coverage<.025)discard;
  }
  vec3 n=normalize(normalV+vec3(0.,0.,.00001));
  // Approximate pixel coverage at a grazing edge in the actual framebuffer.
  // Some mobile hosts ignore the multisample request on the canvas.
  float horizon=clamp(1.15*fwidth(n.z),.075,.34);
- coverage*=.38+.62*smoothstep(0.,horizon,abs(n.z));
+ float sweetEdge=step(.5,food)*step(food,1.5);
+ coverage*=mix(.38,.74,sweetEdge)+mix(.62,.26,sweetEdge)*smoothstep(0.,horizon,abs(n.z));
  // Interpolated normals can cross the horizon inside a visible triangle.
  // Keep the tangent continuous when the z component crosses zero.
  n=normalize(vec3(n.xy,sqrt(n.z*n.z+.0025)));
@@ -451,14 +456,16 @@ void main(){
       const pool = grounded
         ? clamp((0.207 - p.z) * 7.7) * (p.side ? 0.25 : 1) * (tissue?.pool ?? 1)
         : 0
+      // 红薯薯肉核放大：柱间不留洞，裂口内整片填满
+      const sweetFill = tissue?.surface === 1 ? 1.22 : 1
       const radius =
         (jet
           ? max(0.108, p.r)
           : drop
             ? 0.178 + 0.065 * p.drop
             : p.loose
-              ? spread * (1 - 0.128 * crystal) * (tissue ? 0.84 + 0.12 * p.worked : 1)
-              : 0.218) / unit
+              ? spread * (1 - 0.128 * crystal) * (tissue ? 0.84 + 0.12 * p.worked : 1) * sweetFill
+              : 0.218 * sweetFill) / unit
       const r = min(6.58, radius * (1 + 0.47 * squash + pool * (0.32 - 0.14 * water)))
       const rz = (radius * (1 + 0.048 * pool)) / (1 + 0.84 * squash + 0.21 * pool),
         ir = 1 / (r * r),
@@ -472,8 +479,11 @@ void main(){
       const mass = jet
         ? p.mass * min(1, (p.r / 0.108) ** 2)
         : p.loose
-          ? (p.drop ? 1 : bodyMass) + 1.12 * crystal + 1.06 * p.drop
-          : 0.18 + 0.82 * p.damage
+          ? ((p.drop ? 1 : bodyMass) + 1.12 * crystal + 1.06 * p.drop) *
+            (tissue?.surface === 1 ? 1.18 : 1)
+          : tissue?.surface === 1
+            ? 0.52 + 0.72 * p.damage
+            : 0.18 + 0.82 * p.damage
       const cx = clamp(p.x, -2.03, 2.03) / unit + off,
         cy = clamp(p.y, -2.03, 2.03) / unit + off,
         cz = clamp(p.z + crystal * (milk ? 0.095 : 0.087) * (1 - drop), 0.01, 1.52) / unit + 5

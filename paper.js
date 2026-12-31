@@ -1,6 +1,6 @@
 import { safeBox } from './safe.js'
 import { thumbForItem } from './toyMeta.js'
-import { drawBrandLogo } from './brandLogo.js'
+import { drawBrandLogo, drawStickerText } from './brandLogo.js'
 
 // 樱花粉风格（对齐参考项目 vc_nienie 布局）：格子桌布 + 顶部品牌/圆钮 + 主体居中 + 底部缩略图导航。
 const palettes = [
@@ -1133,6 +1133,13 @@ export function makePaper(view) {
     hit,
     subtitle: (name, y) => text(name, 160, y, 16, hot),
     header,
+    // 图鉴标题：比原来小一号，样式与 logo 双色贴纸字一致
+    albumTitle(x, y) {
+      drawStickerText(c, [
+        { t: '捏捏', style: 1, size: 19, dy: 1.6, rot: 0.035 },
+        { t: '图鉴', style: 0, size: 22, dy: -0.8, rot: -0.03 },
+      ], x, y, { font, linGrad })
+    },
     hintText,
     nav,
     bagToggle,

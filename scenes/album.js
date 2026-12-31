@@ -3,9 +3,9 @@ import { toys, regular, displayTitle, crispClass } from '../catalog.js'
 // v35 精简版图鉴：直接展示全部 6 款，点选即捏。
 // 无喜欢、无捏过的、无今日一颗、无分类页签。
 export function drawAlbum(ui, game) {
-  const { button, text, ink, rect } = ui
+  const { button, text, ink, rect, albumTitle } = ui
   const topY = ui.safeTop, botY = ui.safeBottom
-  text('捏捏图鉴', 10, topY + 30, 30, ink, 'left', 800)
+  albumTitle(10, topY + 28)
   text('共 ' + regular.length + ' 款', 312, topY + 32, 14, ink, 'right', 700, 90)
   const top = topY + 62,
     bottom = botY - 84,

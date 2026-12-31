@@ -1,6 +1,87 @@
 // 咔滋捏捏品牌 logo：裂壳团子 + 「咔滋捏捏」双色贴纸字标。
 // 纸面页眉/开场动画与袋子上的品牌贴纸共用同一份绘制逻辑，保证品牌形象一致。
 // env 提供：progress(0~1 裂壳动画进度，静态贴纸传 1)、font、linGrad、radGrad、disk、spark、line。
+
+// 双色贴纸字：投影 + 白色贴纸底边 + 立体挤出 + 正面渐变。
+// logo 与图鉴标题共用，保证文字样式一致；parts: {t, style(0深/1粉), size, dy, rot}
+export function drawStickerText(c, parts, x, cy, env) {
+  const { font, linGrad } = env
+  c.save()
+  c.translate(x, cy)
+  c.textAlign = 'left'
+  c.textBaseline = 'middle'
+  c.lineJoin = 'round'
+  const gap = 1.6
+  const widths = parts.map((p) => {
+    c.font = '900 ' + p.size + 'px ' + font
+    return c.measureText(p.t).width
+  })
+  const xs = []
+  let cur = 0
+  parts.forEach((p, i) => {
+    xs.push(cur)
+    cur += widths[i] + gap
+  })
+  const each = (fn) =>
+    parts.forEach((p, i) => {
+      c.save()
+      c.font = '900 ' + p.size + 'px ' + font
+      c.translate(xs[i], p.dy || 0)
+      c.rotate(p.rot || 0)
+      fn(p, i)
+      c.restore()
+    })
+  const maxSize = Math.max(...parts.map((p) => p.size))
+  const k = maxSize / 29.5
+  // 投影
+  c.save()
+  c.translate(0.4 * k, 3.4 * k)
+  c.lineWidth = 6 * k
+  c.strokeStyle = 'rgba(140,50,88,0.32)'
+  c.fillStyle = 'rgba(140,50,88,0.32)'
+  each((p) => {
+    c.strokeText(p.t, 0, 0)
+    c.fillText(p.t, 0, 0)
+  })
+  c.restore()
+  // 白色贴纸底边（略厚的粉色下层 + 白色上层）
+  c.lineWidth = 7 * k
+  c.strokeStyle = '#efc9d6'
+  each((p) => {
+    c.translate(0, 1.4 * k)
+    c.strokeText(p.t, 0, 0)
+  })
+  c.lineWidth = 6 * k
+  c.strokeStyle = '#fff8fa'
+  each((p) => c.strokeText(p.t, 0, 0))
+  // 立体挤出层（向下错开的深色字边）
+  each((p) => {
+    const dark = p.style === 0 ? '#48202f' : '#c2405d'
+    c.fillStyle = dark
+    c.strokeStyle = dark
+    c.lineWidth = 1.1 * k
+    c.translate(0, 1.9 * k)
+    c.strokeText(p.t, 0, 0)
+    c.fillText(p.t, 0, 0)
+  })
+  // 正面渐变
+  each((p) => {
+    const g = linGrad(
+      0,
+      -p.size * 0.5,
+      0,
+      p.size * 0.5,
+      p.style === 0
+        ? [[0, '#82465c'], [0.55, '#6b3548'], [1, '#542639']]
+        : [[0, '#ffb6c3'], [0.55, '#ff8ba2'], [1, '#ef5e7d']],
+    )
+    c.fillStyle = g
+    c.fillText(p.t, 0, 0)
+  })
+  c.restore()
+  return cur - gap
+}
+
 export function drawBrandLogo(c, x, cy, env) {
   const { progress = 1, font, linGrad, radGrad, disk, spark, line, iconOnly = false, print = false } = env
   const p = progress
@@ -256,78 +337,9 @@ export function drawBrandLogo(c, x, cy, env) {
   spark(31, -13.4, 5.2, '#ffb347', 0.25)
   spark(33.4, -14.0, 2.5, '#fff4f7', 0.25)
   // 双色贴纸字：大字「咔滋」+ 略小错落的「捏捏」，带立体挤出边
-  const parts = [
+  drawStickerText(c, [
     { t: '咔滋', style: 0, size: 29.5, dy: -1.4, rot: -0.03 },
     { t: '捏捏', style: 1, size: 24.5, dy: 3.0, rot: 0.035 },
-  ]
-  c.textAlign = 'left'
-  c.textBaseline = 'middle'
-  c.lineJoin = 'round'
-  const tx = 33,
-    gap = 1.6
-  const widths = parts.map((p) => {
-    c.font = '900 ' + p.size + 'px ' + font
-    return c.measureText(p.t).width
-  })
-  const xs = []
-  let cur = tx
-  parts.forEach((p, i) => {
-    xs.push(cur)
-    cur += widths[i] + gap
-  })
-  const each = (fn) =>
-    parts.forEach((p, i) => {
-      c.save()
-      c.font = '900 ' + p.size + 'px ' + font
-      c.translate(xs[i], p.dy)
-      c.rotate(p.rot)
-      fn(p, i)
-      c.restore()
-    })
-  // 投影
-  c.save()
-  c.translate(0.4, 3.4)
-  c.lineWidth = 6
-  c.strokeStyle = 'rgba(140,50,88,0.32)'
-  c.fillStyle = 'rgba(140,50,88,0.32)'
-  each((p) => {
-    c.strokeText(p.t, 0, 0)
-    c.fillText(p.t, 0, 0)
-  })
-  c.restore()
-  // 白色贴纸底边（略厚的粉色下层 + 白色上层）
-  c.lineWidth = 7
-  c.strokeStyle = '#efc9d6'
-  each((p) => {
-    c.translate(0, 1.4)
-    c.strokeText(p.t, 0, 0)
-  })
-  c.lineWidth = 6
-  c.strokeStyle = '#fff8fa'
-  each((p) => c.strokeText(p.t, 0, 0))
-  // 立体挤出层（向下错开的深色字边）
-  each((p) => {
-    const dark = p.style === 0 ? '#48202f' : '#c2405d'
-    c.fillStyle = dark
-    c.strokeStyle = dark
-    c.lineWidth = 1.1
-    c.translate(0, 1.9)
-    c.strokeText(p.t, 0, 0)
-    c.fillText(p.t, 0, 0)
-  })
-  // 正面渐变
-  each((p) => {
-    const g = linGrad(
-      0,
-      -p.size * 0.5,
-      0,
-      p.size * 0.5,
-      p.style === 0
-        ? [[0, '#82465c'], [0.55, '#6b3548'], [1, '#542639']]
-        : [[0, '#ffb6c3'], [0.55, '#ff8ba2'], [1, '#ef5e7d']],
-    )
-    c.fillStyle = g
-    c.fillText(p.t, 0, 0)
-  })
+  ], 33, 0, { font, linGrad })
   c.restore()
 }
