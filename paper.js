@@ -129,6 +129,16 @@ export function makePaper(view) {
     c.restore()
   }
 
+  function line(x, y, u, v, col, lw = 2) {
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(u, v)
+    c.strokeStyle = col
+    c.lineWidth = lw
+    c.lineCap = 'round'
+    c.stroke()
+  }
+
   function drawSpark(x, y, r, color, spin = 0) {
     c.save()
     c.translate(x, y)
