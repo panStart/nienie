@@ -32,10 +32,11 @@ from foodlib import (
 
 # ============================================================ 糖葫芦 (item 101)
 # 两串并排靠拢贴合、上下错落：左串略高，右串略低（球体斜向相触）
-TH_STICKS = [(-0.105, -0.055), (0.105, 0.055)]
-TH_BALLS = [(-0.105, -0.285), (-0.105, -0.05), (-0.105, 0.185),
-            (0.105, -0.175), (0.105, 0.06), (0.105, 0.295)]
-TH_R = 0.118
+TH_STICKS = [(-0.102, -0.04), (0.102, 0.04)]
+TH_BALLS = [(-0.102, -0.29), (-0.102, -0.05), (-0.102, 0.19),
+            (0.102, -0.21), (0.102, 0.03), (0.102, 0.27)]
+TH_R = 0.122
+TH_RX, TH_RY = 0.107, 0.122
 
 
 def th_mask(d, fill=255):
@@ -45,14 +46,13 @@ def th_mask(d, fill=255):
         d.rectangle([px(cx - 0.020), py(-0.38 + dy), px(cx + 0.020), py(0.42 + dy)], fill=fill)
         d.ellipse([px(cx - 0.020), py(0.405 + dy), px(cx + 0.020), py(0.432 + dy)], fill=fill)
     for cx, cy in TH_BALLS:
-        r = TH_R * 1.02
-        d.ellipse([px(cx - r), py(cy - r), px(cx + r), py(cy + r)], fill=fill)
+        d.ellipse([px(cx - TH_RX * 1.02), py(cy - TH_RY * 1.02), px(cx + TH_RX * 1.02), py(cy + TH_RY * 1.02)], fill=fill)
 
 
 def th_mesh(burst=False):
     parts = []
     for i, (cx, cy) in enumerate(TH_BALLS):
-        parts.append(sphere(cx, cy, 0.0, TH_R, TH_R, TH_R * 0.96, nu=18, nv=26))
+        parts.append(sphere(cx, cy, 0.0, TH_RX, TH_RY, TH_RY * 0.92, nu=18, nv=26))
     for cx, dy in TH_STICKS:
         rings = [(-0.445 + dy, 0.0, 0.0, cx), (-0.43 + dy, 0.007, 0.007, cx), (-0.415 + dy, 0.013, 0.013, cx), (-0.38 + dy, 0.0175, 0.0175, cx),
                  (-0.15 + dy, 0.019, 0.019, cx), (0.30 + dy, 0.019, 0.019, cx), (0.405 + dy, 0.019, 0.019, cx), (0.418 + dy, 0.015, 0.015, cx), (0.426 + dy, 0.0, 0.0, cx)]
@@ -90,16 +90,15 @@ def th_art(state):
     pix = img.load()
     deep, mid, bright, warm = (126, 11, 19), (208, 26, 34), (244, 70, 58), (255, 160, 118)
     for bi, (cx, cy) in enumerate(TH_BALLS):
-        r = TH_R
-        x0p = max(0, int(px(cx - r * 1.04)))
-        x1p = min(R, int(px(cx + r * 1.04)) + 1)
-        y0p = max(0, int(py(cy - r * 1.04)))
-        y1p = min(R, int(py(cy + r * 1.04)) + 1)
+        x0p = max(0, int(px(cx - TH_RX * 1.04)))
+        x1p = min(R, int(px(cx + TH_RX * 1.04)) + 1)
+        y0p = max(0, int(py(cy - TH_RY * 1.04)))
+        y1p = min(R, int(py(cy + TH_RY * 1.04)) + 1)
         for yy in range(y0p, y1p):
             y = (yy + 0.5) / R - 0.5
             for xx in range(x0p, x1p):
                 x = (xx + 0.5) / R - 0.5
-                nx, ny = (x - cx) / r, (y - cy) / r
+                nx, ny = (x - cx) / TH_RX, (y - cy) / TH_RY
                 rn2 = nx * nx + ny * ny
                 if rn2 > 1.012:
                     continue
@@ -122,18 +121,20 @@ def th_art(state):
     over = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     od = ImageDraw.Draw(over)
     for cx, cy in TH_BALLS:
-        r = TH_R * R
+        r = TH_RY * R
+        rxp = TH_RX * R
         cxp, cyp = px(cx), py(cy)
         # big soft window highlight upper-left
-        od.ellipse([cxp - r * 0.62, cyp - r * 0.68, cxp - r * 0.22, cyp - r * 0.18], fill=(255, 235, 220, 150))
-        od.ellipse([cxp - r * 0.55, cyp - r * 0.60, cxp - r * 0.34, cyp - r * 0.36], fill=(255, 250, 244, 200))
+        od.ellipse([cxp - rxp * 0.62, cyp - r * 0.68, cxp - rxp * 0.22, cyp - r * 0.18], fill=(255, 238, 224, 185))
+        od.ellipse([cxp - rxp * 0.55, cyp - r * 0.60, cxp - rxp * 0.34, cyp - r * 0.36], fill=(255, 252, 248, 235))
         # secondary highlight lower-right
-        od.ellipse([cxp + r * 0.32, cyp + r * 0.28, cxp + r * 0.58, cyp + r * 0.52], fill=(255, 214, 190, 90))
+        od.ellipse([cxp + rxp * 0.32, cyp + r * 0.28, cxp + rxp * 0.58, cyp + r * 0.52], fill=(255, 214, 190, 90))
         # rim light arc bottom
-        od.arc([cxp - r * 0.96, cyp - r * 0.96, cxp + r * 0.96, cyp + r * 0.96], 20, 155, fill=(255, 150, 110, 90), width=int(r * 0.06))
+        od.arc([cxp - rxp * 0.97, cyp - r * 0.97, cxp + rxp * 0.97, cyp + r * 0.97], -40, 210, fill=(255, 176, 92, 150), width=max(2,int(r * 0.045)))
+        od.ellipse([cxp - rxp * 0.48, cyp - r * 0.52, cxp - rxp * 0.34, cyp - r * 0.40], fill=(255,255,255,245))
     # contact shadows between balls (narrow seam at the center)
     for cx_s, dy_s in TH_STICKS:
-        for yy_c in (-0.1675 + dy_s, 0.0675 + dy_s):
+        for yy_c in (-0.13 + dy_s, 0.11 + dy_s):
             od.ellipse([px(cx_s - 0.062), py(yy_c - 0.010), px(cx_s + 0.062), py(yy_c + 0.010)], fill=(78, 6, 10, 105))
     over = over.filter(ImageFilter.GaussianBlur(2.0 * SS))
     img = Image.alpha_composite(img.convert('RGBA'), over)
@@ -145,7 +146,7 @@ def th_burst_art(base):
     lay = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
     cx, cy = TH_BALLS[4]
-    rx, ry = 0.102, 0.100
+    rx, ry = 0.094, 0.110
 
     def blob(scale, wob=1.0, steps=120):
         pts = []
@@ -214,7 +215,7 @@ def make_tanghulu():
 def make_tanghulu_mold():
     random.seed(101)
     pitch, pscale = 0.117, 0.342
-    anchors = TH_BALLS + [(-0.105, -0.14), (0.105, 0.14)]
+    anchors = TH_BALLS + [(-0.102, -0.14), (0.102, 0.14)]
     stamps, ins = [], []
     for row in range(-8, 9):
         for col in range(-8, 9):
@@ -224,13 +225,13 @@ def make_tanghulu_mold():
             # inside one of the balls (shrunk)
             inside = False
             for cx, cy in TH_BALLS:
-                if (x - cx) ** 2 + (y - cy) ** 2 <= (TH_R * 0.80) ** 2:
+                if ((x - cx) / TH_RX) ** 2 + ((y - cy) / TH_RY) ** 2 <= 0.80 ** 2:
                     inside = True
                     break
             if not inside:
                 continue
             cy_near = min(TH_BALLS, key=lambda c: (x - c[0]) ** 2 + (y - c[1]) ** 2)
-            dloc = math.hypot((x - cy_near[0]) / TH_R, (y - cy_near[1]) / TH_R)
+            dloc = math.hypot((x - cy_near[0]) / TH_RX, (y - cy_near[1]) / TH_RY)
             h = 5 if dloc < 0.35 else 4 if dloc < 0.68 else 3
             sec = min(range(len(anchors)), key=lambda i: (x - anchors[i][0]) ** 2 + (y - anchors[i][1]) ** 2)
             ij = (row + 13) * 25 + (col + 12)

@@ -411,10 +411,10 @@ export function makePaper(view) {
       navY = botY - 56,
       hintY = navY - 24,
       nameY = hintY - 21,
-      toggleY = nameY - 40,
+      toggleY = hintY - 42,
       areaBottom = toggleY - 10,
-      areaTop = topY + (detail ? 74 : 86),
-      bagSize = Math.max(140, Math.min(detail ? 238 : 214, (areaBottom - areaTop) / 1.1)),
+      areaTop = topY + (detail ? 68 : 78),
+      bagSize = Math.max(140, Math.min(detail ? 254 : 234, (areaBottom - areaTop) / 1.04)),
       cy = detail
         ? areaTop + bagSize * 0.55 + 4
         : Math.min((areaTop + areaBottom) / 2, areaBottom - bagSize * 0.55)
