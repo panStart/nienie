@@ -213,7 +213,7 @@ export function makePaper(view) {
   function drawResetIcon(x, y, color, r = 6.5, lw = 2) {
     const s = (r * 2) / 32
     c.save()
-    c.translate(x - 16 * s, y - 16 * s)
+    c.translate(x - 16 * s, y - 14 * s)
     c.scale(s, s)
     c.strokeStyle = color
     c.lineWidth = lw / s
@@ -229,8 +229,8 @@ export function makePaper(view) {
   }
 
   function drawUpIcon(x, y, color) {
-    line(x - 5, y + 2, x, y - 3, color)
-    line(x, y - 3, x + 5, y + 2, color)
+    line(x - 5, y + 2.5, x, y - 2.5, color)
+    line(x, y - 2.5, x + 5, y + 2.5, color)
   }
 
   // 参考项目的手型提示图标（28x28 视框）
@@ -261,8 +261,6 @@ export function makePaper(view) {
     const primary = style === 'bold' || style === 'accent',
       lit = style === 'selected',
       r = Math.min(bh * 0.5, 22)
-    const gloss = (gx, gy, gw, gh, alpha) =>
-      rect(gx + gw * 0.08, gy, gw * 0.84, Math.max(2, gh * 0.16), gh * 0.08, 'rgba(255,255,255,' + alpha + ')')
     if (primary) {
       // 立体主按钮：投影 + 深色厚度 + 上浅下深渐变面 + 顶部高光
       rect(x, y + 3.6, bw, bh + 0.6, r, 'rgba(170,55,95,0.3)')
@@ -270,19 +268,16 @@ export function makePaper(view) {
       rect(x + 1, y + 1.0, bw - 2, bh, r, '#c93e69')
       const g = linGrad(0, y, 0, y + bh, [[0, '#ffa9bd'], [0.55, '#ff87a2'], [1, '#ff5c82']])
       rect(x, y, bw, bh, r, g)
-      gloss(x, y + 2.4, bw, bh, 0.5)
     } else if (lit) {
       rect(x, y + 3.0, bw, bh, r, 'rgba(190,85,120,0.28)')
       rect(x, y + 1.8, bw, bh, r, '#e08aa5')
       const g = linGrad(0, y, 0, y + bh, [[0, '#fff4f8'], [1, '#ffc6d4']])
       rect(x, y, bw, bh, r, g, '#ff5d7e', 1.8)
-      gloss(x, y + 2.6, bw, bh, 0.65)
     } else {
       rect(x, y + 3.0, bw, bh, r, 'rgba(190,85,120,0.22)')
       rect(x, y + 1.8, bw, bh, r, '#e3a3b8')
       const g = linGrad(0, y, 0, y + bh, [[0, '#ffffff'], [1, '#ffe9ef']])
       rect(x, y, bw, bh, r, g, '#f0b5c6', 1.2)
-      gloss(x, y + 2.6, bw, bh, 0.65)
     }
     const col = primary ? '#fffbfc' : ink
     const size = bh < 37 ? 13 : bw < 95 ? 15 : bh >= 46 ? 17 : 16
@@ -292,7 +287,7 @@ export function makePaper(view) {
     const total = tw + (icon ? 18 : 0)
     const startX = x + (bw - total) / 2
     if (icon) {
-      const ox = startX + 7,
+      const ox = startX + 9,
         oy = y + bh * 0.5
       if (icon === 'heart') heart(ox, oy, 8, col)
       if (icon === 'spark') spark(ox, oy, 8.5, col, 0.24)
@@ -305,7 +300,7 @@ export function makePaper(view) {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = col
-    c.fillText(String(name), startX + total - tw / 2, y + bh * 0.5 + 0.5, max)
+    c.fillText(String(name), startX + total - tw / 2, y + bh * 0.5, max)
     hit(id, x, y, bw, bh)
   }
 
@@ -457,7 +452,7 @@ export function makePaper(view) {
     c.translate(x, y)
     // 与震动图标统一视觉体量：略缩小，并按“含声波/仅喇叭”分别做水平光学居中
     c.scale(0.84, 0.84)
-    c.translate(on ? 1.4 : 3.75, 0)
+    c.translate(on ? 0.7 : 3.75, 0)
     c.fillStyle = col
     c.strokeStyle = col
     c.lineWidth = 1.7
@@ -529,7 +524,6 @@ export function makePaper(view) {
       [1, on ? '#ffdde8' : '#f1d3de'],
     ])
     disk(cx, cy, r, g)
-    ring(cx, cy, r - 0.8, on ? 'rgba(255,255,255,0.82)' : 'rgba(255,255,255,0.66)', 1.2)
     // 底部内缘暗面，强化凸起体积感
     c.beginPath()
     c.arc(cx, cy, r - 2.4, Math.PI * 0.18, Math.PI * 0.82)
@@ -537,20 +531,12 @@ export function makePaper(view) {
     c.lineWidth = 2
     c.lineCap = 'round'
     c.stroke()
-    // 顶部弧形高光 + 左上小光斑
-    c.beginPath()
-    c.arc(cx, cy, r - 4.0, Math.PI * 1.12, Math.PI * 1.72)
-    c.strokeStyle = 'rgba(255,255,255,0.95)'
-    c.lineWidth = 2
-    c.lineCap = 'round'
-    c.stroke()
-    disk(cx - r * 0.34, cy - r * 0.44, r * 0.1, 'rgba(255,255,255,0.9)')
   }
 
   function iconAlbum(x, y, col) {
     // 图鉴：四格小图
     c.save(); c.translate(x, y); c.fillStyle = col
-    for (const [dx, dy] of [[-5.5,-5.5],[1.5,-5.5],[-5.5,1.5],[1.5,1.5]]) {
+    for (const [dx, dy] of [[-6,-6],[0.5,-6],[-6,0.5],[0.5,0.5]]) {
       roundPath(dx, dy, 5.5, 5.5, 1.6); c.fill()
     }
     c.restore()
@@ -671,7 +657,7 @@ export function makePaper(view) {
     rect(x, y + 1.5, width, height, rad, '#f5bfd0')
     // 正面渐变与描边：与「下一个」/重置完全同色同渐变，三钮颜色统一
     const fg = linGrad(0, y, 0, y + height, [[0, '#ff8fab'], [1, '#ff5d81']])
-    rect(x, y, width, height, rad, fg, '#ffc4d5', 1.1)
+    rect(x, y, width, height, rad, fg, '#f28bab', 1.1)
     lowerRim(x, y, width, height, 'rgba(240,160,188,0.5)', 1.8, 1.6)
     // 选中段：凸起的深玫瑰小胶囊
     const px = bagged ? x + half + 1.6 : x + 1.6,
@@ -681,14 +667,14 @@ export function makePaper(view) {
     rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(190,40,85,0.22)')
     // 选中段只比底面深一档同色系，靠明暗区分状态，不引入新颜色
     const ag = linGrad(0, py, 0, py + ph, [[0, '#f75c84'], [1, '#ee3f6c']])
-    rect(px, py, pw, ph, ph / 2, ag, 'rgba(255,255,255,0.55)', 1)
+    rect(px, py, pw, ph, ph / 2, ag)
     c.font = '800 12.5px ' + font
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = bagged ? 'rgba(255,251,252,0.72)' : '#fffbfc'
-    c.fillText('去袋', x + half / 2, y + height / 2 + 0.6)
+    c.fillText('去袋', x + half / 2, y + height / 2)
     c.fillStyle = bagged ? '#fffbfc' : 'rgba(255,251,252,0.72)'
-    c.fillText('装袋', x + half + half / 2, y + height / 2 + 0.6)
+    c.fillText('装袋', x + half + half / 2, y + height / 2)
     hit('wrap', x, y, width, height)
   }
 
@@ -703,16 +689,16 @@ export function makePaper(view) {
     const nx = sx + toggleW + gap
     rect(nx, y + 2.9, nextW, rowH, rowH / 2, '#d88ba5')
     const ng = linGrad(0, y, 0, y + rowH, [[0, '#ff8fab'], [1, '#ff5d81']])
-    rect(nx, y, nextW, rowH, rowH / 2, ng, '#ffc4d5', 1.1)
+    rect(nx, y, nextW, rowH, rowH / 2, ng, '#f28bab', 1.1)
     c.font = '800 13px ' + font; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.fillStyle = '#fffbfc'; c.fillText('下一个', nx + nextW / 2, y + rowH / 2 + 0.6)
+    c.fillStyle = '#fffbfc'; c.fillText('下一个', nx + nextW / 2, y + rowH / 2)
     hit('next', nx, y, nextW, rowH, true)
     // 重置粉圆钮
     const rx = nx + nextW + gap + resetD / 2, cy2 = y + rowH / 2, rr = resetD / 2
     disk(rx, cy2 + 2.9, rr, '#d88ba5'); disk(rx, cy2 + 1.5, rr, '#f5bfd0')
     const rg = linGrad(0, cy2 - rr, 0, cy2 + rr, [[0, '#ff8fab'], [1, '#ff5d81']])
-    disk(rx, cy2, rr, rg); ring(rx, cy2, rr - 0.8, 'rgba(255,255,255,0.8)', 1.3)
-    drawResetIcon(rx, cy2 + 0.4, '#fffaf5', 7.4, 2.7)
+    disk(rx, cy2, rr, rg)
+    drawResetIcon(rx, cy2, '#fffaf5', 7.4, 2.7)
     hit(resetId, rx - rr - 3, cy2 - rr - 3, resetD + 6, resetD + 6, true)
   }
 
@@ -779,15 +765,6 @@ export function makePaper(view) {
     rect(sx, ptop + 2.0, pillW, pillH, pillH / 2, '#f7c3d3')
     const pg = linGrad(0, ptop, 0, ptop + pillH, [[0, '#ffffff'], [0.55, '#fff8fa'], [1, '#ffe4ec']])
     rect(sx, ptop, pillW, pillH, pillH / 2, pg, '#ffc4d5', 1.2)
-    // 顶部高光弧 + 底部内阴影（内缩描边替代裁剪）
-    c.save()
-    c.beginPath()
-    c.arc(sx + pillH / 2, cy, pillH / 2 - 3.4, Math.PI * 1.12, Math.PI * 1.55)
-    c.strokeStyle = 'rgba(255,255,255,0.95)'
-    c.lineWidth = 1.8
-    c.lineCap = 'round'
-    c.stroke()
-    c.restore()
     lowerRim(sx, ptop, pillW, pillH, 'rgba(240,160,188,0.55)', 2.4, 1.8)
     list.forEach((id, i) => {
       const bx = sx + pad + i * (d + gap),
@@ -807,12 +784,6 @@ export function makePaper(view) {
         const g = radGrad(cx0 - 4, cy0 - 5, 1, cx0, cy0, (d / 2) * 1.05, [[0, '#fff3f7'], [0.6, '#ffd3de'], [1, '#ffadc2']])
         disk(cx0, cy0, d / 2, g)
         ring(cx0, cy0, d / 2 - 1.1, '#ff5d7e', 2.1)
-        c.beginPath()
-        c.arc(cx0, cy0, d / 2 - 2.4, Math.PI * 1.12, Math.PI * 1.74)
-        c.strokeStyle = 'rgba(255,255,255,0.9)'
-        c.lineWidth = 1.3
-        c.lineCap = 'round'
-        c.stroke()
       } else {
         // 未选中：带厚度和内凹感的奶油圆面
         disk(cx0, cy0 + 1.3, d / 2, '#f0c2d2')
@@ -844,21 +815,13 @@ export function makePaper(view) {
     disk(rx, cy + 1.9, rr, '#f05d84')
     const rg = radGrad(rx - rr * 0.36, cy - rr * 0.42, rr * 0.1, rx, cy, rr * 1.05, [[0, '#ffd0da'], [0.55, '#ff93ab'], [1, '#ff5d81']])
     disk(rx, cy, rr, rg)
-    ring(rx, cy, rr - 0.8, 'rgba(255,255,255,0.8)', 1.4)
-    c.beginPath()
-    c.arc(rx, cy, rr - 4.2, Math.PI * 1.12, Math.PI * 1.72)
-    c.strokeStyle = 'rgba(255,255,255,0.9)'
-    c.lineWidth = 2
-    c.lineCap = 'round'
-    c.stroke()
     c.beginPath()
     c.arc(rx, cy, rr - 2.6, Math.PI * 0.2, Math.PI * 0.8)
     c.strokeStyle = 'rgba(200,40,85,0.35)'
     c.lineWidth = 2
     c.lineCap = 'round'
     c.stroke()
-    disk(rx - rr * 0.3, cy - rr * 0.46, rr * 0.1, 'rgba(255,255,255,0.85)')
-    drawResetIcon(rx, cy + 0.4, '#fffaf5', 8.1, 2.9)
+    drawResetIcon(rx, cy, '#fffaf5', 8.1, 2.9)
     hit(resetId, rx - rr - 3, cy - rr - 3, btnD + 6, btnD + 6, true)
   }
 
@@ -972,10 +935,6 @@ export function makePaper(view) {
       y = Math.max(18, H * 0.5 - hd / 2)
     rect(x, y + 6, wd, hd, 26, '#ffbfd0')
     rect(x, y, wd, hd, 26, '#fff6f9')
-    roundPath(x, y, wd, hd, 26)
-    c.strokeStyle = '#ffffff'
-    c.lineWidth = 4
-    c.stroke()
     // 标题
     c.font = '800 21px ' + font
     c.textAlign = 'center'
@@ -1007,12 +966,11 @@ export function makePaper(view) {
     rect(bx, by + 2.2, bw, bh, 19, '#c93e69')
     const g = linGrad(0, by, 0, by + bh, [[0, '#ffa9bd'], [0.55, '#ff87a2'], [1, '#ff5c82']])
     rect(bx, by, bw, bh, 19, g)
-    rect(bx + 10, by + 3.2, bw - 20, 4.6, 2.3, 'rgba(255,255,255,0.45)')
     c.font = '800 17px ' + font
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = '#ffffff'
-    c.fillText('开捏！', 160, by + bh / 2 + 0.8)
+    c.fillText('开捏！', 160, by + bh / 2)
     c.restore()
   }
 

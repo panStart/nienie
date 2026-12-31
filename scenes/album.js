@@ -25,7 +25,7 @@ export function drawAlbum(ui, game) {
     text(displayTitle(id) + ' · ' + crispClass(id), x + w / 2, y + hh - 16, 15, ink, 'center', 700, w - 10)
     ui.hit('open' + id, x, y, w, hh)
   })
-  button('back', '回去捏', 16, botY - 68, 248, 52, 'bold', 'reset')
+  button('back', '回去捏', 36, botY - 68, 248, 52, 'bold', 'reset')
 }
 // 旧入口保留空实现，避免残留引用报错（精简版无造型选择页）
 export function drawGrid() {}
