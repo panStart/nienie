@@ -35,6 +35,7 @@ export function makePaper(view) {
     safeTop = 0,
     safeBottom = 600,
     helpOpen = false,
+    curScene = 'feed',
     bgCache = null,
     bgKey = ''
   // 渐变缓存：相同参数的渐变只创建一次并复用，避免每帧新建（抖音容器 per-frame-gradient-churn 阻断）
@@ -63,6 +64,7 @@ export function makePaper(view) {
   }
 
   function layout(width, height, snap, scene) {
+    curScene = scene || 'feed'
     w = width
     h = height
     box = safeBox(width, height, snap, scene)
@@ -307,15 +309,15 @@ export function makePaper(view) {
   }
 
   // ---------- 命中 ----------
-  function hit(id, x, y, bw, bh) {
+  function hit(id, x, y, bw, bh, exact = false) {
     const d = Math.max(44, (w * 44) / (360 * scale))
     buttons.push({
       id,
       clip,
       x: x + bw * 0.5,
       y: y + bh * 0.5,
-      w: Math.max(bw, d),
-      h: Math.max(bh, d),
+      w: exact ? bw : Math.max(bw, d),
+      h: exact ? bh : Math.max(bh, d),
     })
   }
 
@@ -401,18 +403,22 @@ export function makePaper(view) {
 
   // ---------- 布局 ----------
   function playLayout() {
+    // 首页避宿主右侧互动列与底部文案：袋子收一圈、元素拉开间距、底栏左收；
+    // 详情袋子上提，减少上方留白。装袋开关在袋体最低角下方，不被遮挡。
+    const detail = curScene === 'detail'
     const topY = safeTop,
       botY = safeBottom,
-      navY = botY - 16 - 40,
-      hintY = navY - 26,
-      areaTop = topY + 94,
-      areaBottom = hintY - 52,
-      // 袋框各款统一：约占屏宽 78%（320 * bagFrac），比之前 301 收紧一圈，袋内不再空荡
-      bagSize = Math.max(140, Math.min(250, areaBottom - areaTop)),
-      cy = (areaTop + areaBottom) / 2,
-      // 装袋开关：放在中间模型正下方居中（袋体旋转 6° 后最低角约为半对角线 1.1 倍）
-      toggleY = Math.min(areaBottom - 28, cy + (bagSize / 2) * 1.1 + 8)
-    return { topY, botY, navY, hintY, areaTop, areaBottom, bagSize, cy, toggleY }
+      navY = botY - 56,
+      hintY = navY - 24,
+      nameY = hintY - 21,
+      toggleY = nameY - 40,
+      areaBottom = toggleY - 10,
+      areaTop = topY + (detail ? 74 : 86),
+      bagSize = Math.max(140, Math.min(detail ? 238 : 214, (areaBottom - areaTop) / 1.1)),
+      cy = detail
+        ? areaTop + bagSize * 0.55 + 4
+        : Math.min((areaTop + areaBottom) / 2, areaBottom - bagSize * 0.55)
+    return { topY, botY, navY, hintY, nameY, areaTop, areaBottom, bagSize, cy, toggleY }
   }
 
   // ---------- 品牌与页眉（「咔滋捏捏」裂壳团子：立体果冻麻薯 + 裂开的脆糖壳 + 有层次的双色贴纸字） ----------
@@ -421,13 +427,12 @@ export function makePaper(view) {
   const LOGO_HOLD = 380,
     LOGO_DUR = 1350,
     LOGO_TAIL = 120
+  // Logo 开场动画真机未生效，改静态最终态（裂开流蜜），不再逐帧重绘
   function logoProgress() {
-    if (!logoAt) return 0
-    const p = (performance.now() - logoAt - LOGO_HOLD) / LOGO_DUR
-    return Math.max(0, Math.min(1, p))
+    return 1
   }
   function logoAnimating() {
-    return logoAt > 0 && performance.now() - logoAt < LOGO_HOLD + LOGO_DUR + LOGO_TAIL
+    return false
   }
   function startLogo(now = performance.now()) {
     logoAt = now
@@ -864,7 +869,7 @@ export function makePaper(view) {
         draw: (x, y, col) => iconVibe(x, y, col, vibOn),
       },
     ]
-    const d = 37,
+    const d = 34,
       r = d / 2,
       gap = 7,
       totalW = defs.length * d + (defs.length - 1) * gap
@@ -926,13 +931,14 @@ export function makePaper(view) {
       textStr = String(s || '')
     c.font = '800 ' + size + 'px ' + font
     if ('letterSpacing' in c) c.letterSpacing = '0.5px'
-    const tw = Math.min(282, c.measureText(textStr).width)
+    const maxW = opts.maxW || 240,
+      tw = Math.min(maxW, c.measureText(textStr).width)
     if ('letterSpacing' in c) c.letterSpacing = '0px'
     const hand = !!opts.hand,
       iconW = hand ? size * 1.3 : 0,
       gap = hand ? size * 0.52 : 0,
       total = iconW + gap + tw,
-      x0 = 160 - total / 2
+      x0 = (opts.cx || 148) - total / 2
     if (hand) drawHand(x0 + iconW / 2, y - 0.8, iconW * 1.05)
     c.save()
     c.font = '800 ' + size + 'px ' + font
@@ -943,9 +949,9 @@ export function makePaper(view) {
     // 白色描边让提示文字在花瓣背景上更清晰
     c.strokeStyle = 'rgba(255,248,250,0.9)'
     c.lineWidth = 2.8
-    c.strokeText(textStr, x0 + iconW + gap, y + 0.5, 282)
+    c.strokeText(textStr, x0 + iconW + gap, y + 0.5, maxW)
     c.fillStyle = opts.color || '#8f4a66'
-    c.fillText(textStr, x0 + iconW + gap, y + 0.5, 282)
+    c.fillText(textStr, x0 + iconW + gap, y + 0.5, maxW)
     if ('letterSpacing' in c) c.letterSpacing = '0px'
     c.restore()
   }
@@ -1044,16 +1050,16 @@ export function makePaper(view) {
 
   // 底部导航：缩略图药丸 + 粉色回转圆钮（对齐参考项目）
   function nav({ items, current, y, resetId = 'again' }) {
-    const d = 27,
-      gap = 3,
+    const d = 25,
+      gap = 4,
       pad = 5,
       pillH = d + pad * 2,
-      btnD = 37,
+      btnD = 35,
       btnGap = 9
     const list = items || []
     const pillW = list.length * d + Math.max(0, list.length - 1) * gap + pad * 2
     const total = pillW + btnGap + btnD
-    const sx = (320 - total) / 2,
+    const sx = (320 - total) / 2 - 16,
       cy = y + 20
     // 药丸容器：投影 + 两层底厚度 + 渐变正面 + 高光/内阴影
     const ptop = cy - pillH / 2
@@ -1116,7 +1122,7 @@ export function makePaper(view) {
         c.stroke()
       }
       drawThumb(id, cx0, cy0, d * (on ? 0.82 : 0.78), on ? -0.14 : 0)
-      hit('open' + id, bx, by, d, d)
+      hit('open' + id, bx - gap / 2, cy - pillH / 2 - 4, d + gap, pillH + 8, true)
     })
     // 粉色圆钮：重捏这一颗（参考项目右下角回转按钮）
     const rx = sx + pillW + btnGap + btnD / 2,
@@ -1147,7 +1153,7 @@ export function makePaper(view) {
     c.stroke()
     disk(rx - rr * 0.3, cy - rr * 0.46, rr * 0.1, 'rgba(255,255,255,0.85)')
     drawResetIcon(rx, cy + 0.4, '#fffaf5', 8.1, 2.9)
-    hit(resetId, rx - rr, cy - rr, btnD, btnD)
+    hit(resetId, rx - rr - 3, cy - rr - 3, btnD + 6, btnD + 6, true)
   }
 
   // ---------- 图鉴缩略图 ----------
@@ -1248,10 +1254,9 @@ export function makePaper(view) {
       lineH = 17.5,
       paraGap = 8
     const paras = [
-      ['轻点', '看袋子凹下去又弹起；', '按住', '，等指腹下的脆壳咔嚓裂开。'],
-      ['拖动', '揉开夹心，双指合拢再拉开，把碎壳揉进夹里。'],
-      ['点缩略图', '换一款；点粉色回转按钮重捏这一颗；点右侧图鉴看全部款式。'],
-      ['顶部圆钮', '开关音效与震动；左上角可切换装袋 / 去袋。'],
+      ['点一点', '破开脆壳，听它咔嚓裂开。'],
+      ['详情里拖动', '揉开夹心，双指合拢再拉开。'],
+      ['点缩略图', '换一款；粉色按钮重捏；袋下开关装袋 / 去袋。'],
     ]
     const maxW = wd - padX * 2
     const wrapped = paras.map((seg) => wrapHelp(seg, maxW))

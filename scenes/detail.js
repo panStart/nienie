@@ -31,32 +31,38 @@ function status(t, now) {
   const w = t.wear
   if (t.stage !== 2) {
     const h = t.hand
-    if (h?.filmOnly) return '手指在袋边，往中间推'
+    if (h?.filmOnly) return '捏住袋边，往中间推'
     if (h?.b) return h.ripped ? '两边都能接着揉' : pairHint(h)
     const count = t.target - t.zones.left() + ' / ' + t.target
     if (t.material.instant) return '一碰就碎  ·  ' + count
     if (t.caption) return '「' + t.caption + '」'
-    if (!count.startsWith('0 ')) return '已破 ' + count
+    if (!count.startsWith('0 ')) return '裂开啦，接着点裂纹边'
     if (t.item === 99) return '逐个点果冻格，听它弹响'
     if (t.item === 80) return '掰开酥皮，捏出黄油'
     if (t.item === 4) return '敲开蛋壳，流沙涌出来'
     if (t.item === 20) return '捏一捏罐身，桃汽冒泡'
     if (t.item === 16) return '敲开冰壳，听它碎裂'
     if (t.item === 12) return '敲碎糖衣，听它崩开'
+    if (t.item === 100) return '按住薯皮，捏开流蜜'
+    if (t.item === 101) return '敲开糖衣，听它裂开'
     return '轻点酥皮，听它裂开'
   }
   const { hand: h, wear, stage } = t
   if (!t.recipe && stage === 2 && t.tear.pool.age < 0.76 && !h)
-    return t.item === 20 ? '桃汽涌出来了' : '爆浆了'
+    return (
+      { 100: '流蜜啦', 16: '冰沙涌出来啦', 12: '糖壳崩开啦', 80: '黄油化开啦', 101: '糖壳崩开啦', 20: '桃汽涌出来了' }[
+        t.item
+      ] || '爆浆了'
+    )
   if (h?.filmOnly) return '隔着袋子，把浆揉匀'
   if (t.caption) return '「' + t.caption + '」'
   if (stage === 2) {
     if (h?.b)
       return h.pinch ? '把两边揉成一团' : t.strand ? '慢慢拉，看丝能拉多长' : '两指分开，摊开碎块'
-    if (t.fizz.remaining && !h?.travel) return '浮起的气泡，逐个戳破 · ' + t.fizz.remaining
+    if (t.item === 20 && t.fizz.remaining && !h?.travel) return '浮起的气泡，逐个戳破 · ' + t.fizz.remaining
     if (t.tear.pool.reunited) return '拼回去了，再拉开一次'
-    if (t.tear.split) return '双指往回合，把两边拼回去'
-    if (wear.after > 1) return '揉得差不多了，双指拉开看看'
+    if (t.tear.split) return '双指向中间合，拼回去'
+    if (wear.after > 1) return '揉匀啦，双指拉开看看'
     return (
       {
         按爆: '压爆了',
@@ -67,7 +73,7 @@ function status(t, now) {
         揉开: '揉开了',
         敲开: '敲开了',
       }[t.gesture] || '爆浆了'
-    ) + '，接着揉'
+    ) + ([80, 101].includes(t.item) ? '，接着碾碎片' : '，接着揉')
   }
   return '接着捏'
 }
@@ -545,12 +551,13 @@ export function createDetail(game, ui) {
     ui.header({
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
-    }, L.topY + 40)
+    }, L.topY + 36)
     const size = (L.bagSize * subjectFrac(t.item)) / bagFrac
     ui.subject(t, L.cy, size, true, L.bagSize)
-    const hint = slide.error ? '加载失败，点一下重试' : slide.waiting ? '正在加载…' : status(t, game.clock())
-    ui.hintText(hint, L.hintY, { hand: false })
+    const hint = slide.error ? '加载没成，点一下再试' : slide.waiting ? '马上好…' : status(t, game.clock())
     ui.bagToggle(L.toggleY, t.bagged)
+    ui.hintText(displayTitle(t.item) + ' · ' + toys[t.item].kind, L.nameY, { size: 12, cx: 148 })
+    ui.hintText(hint, L.hintY, { hand: false, size: 13.5 })
     ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'reset' })
     if (ui.helpOpen) ui.help()
   }

@@ -249,7 +249,7 @@ export function resolve(i, recipe, f, orig) {
       resolved.rebound *= 0.35
       resolved.yieldRate = Math.max(resolved.yieldRate, 0.32)
     }
-    if (i === 16 || i === 12) {
+    if (i === 16 || i === 12 || i === 101) {
       resolved.resistance *= 1.25
       resolved.spread = (resolved.spread || 0.2) * 1.35
       resolved.cover = Math.min(0.9, (resolved.cover || 0.4) * 1.15)

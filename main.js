@@ -60,20 +60,21 @@ function placeholder(toy) {
   paperKey = null
   ui.begin(toys[firstItem].color)
   const L = ui.playLayout()
-  ui.header({ soundOn: true, vibOn: true }, L.topY + 40)
+  ui.header({ soundOn: true, vibOn: true }, L.topY + 36)
   if (!failed && view.images.first && (!toy || toy.item === firstItem)) {
     // 与真实袋框同尺寸同位置，避免占位帧切到真实渲染时跳动
     const size = L.bagSize
     ui.c.drawImage(view.images.first, 160 - size / 2, L.cy - size / 2, size, size)
     ui.bagToggle(L.toggleY, true)
+    ui.hintText(displayTitle(firstItem) + ' · ' + toys[firstItem].kind, L.nameY, { size: 12, cx: 148 })
     ui.nav({ items: regular, current: firstItem, y: L.navY, resetId: 'again' })
-    ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY, { hand: true })
+    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true, size: 13.5 })
   } else if (toy) {
     ui.tile(toy.item, 160 - 100, L.cy - 100, 200)
-    ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY, { hand: true })
+    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true })
   } else {
     ui.brand(L.cy)
-    ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY)
+    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY)
   }
   view.upload()
   view.paint(null, null, clock(), width, height)
@@ -257,6 +258,8 @@ function fetchDetail() {
       if (disposed) return
       mountPack = m.mount
       detail = m.createDetail(game, ui)
+      // 预载 5 款模型/分包，首页点缩略图（尤其糖葫芦）立刻能切换
+      for (const id of regular) if (id !== firstItem) cache.get(id).catch(() => {})
       if (pendingNext) {
         game.next()
         pendingNext = false

@@ -56,7 +56,16 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
       if (!requested) openAlbum?.()
     } else if (id && id.startsWith('open')) {
       const i = Number(id.slice(4))
-      if (regular.includes(i) && i !== game.current.item) game.swap(i)
+      if (regular.includes(i) && i !== game.current.item) {
+        // 先确保分包/模型就绪再切换，避免点选后卡在占位帧像点不了
+        const ready = game.ensure?.(i)
+        if (ready && typeof ready.then === 'function')
+          ready.catch(() => {}).finally(() => {
+            if (game.current.item !== i) game.swap(i)
+            game.redraw?.()
+          })
+        else game.swap(i)
+      }
       if (id !== 'mute' || !data.muted) game.sound.fx('tap')
       game.redraw?.()
       return true
@@ -107,22 +116,30 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     ui.header({
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
-    }, L.topY + 40)
+    }, L.topY + 36)
     const isFirst = t.item === firstItem
     if (isFirst && demo === 'waiting' && !userTouched && !demoTimer && t.stage === 0)
       demoTimer = setTimeout(demoTick, 600)
-    const hint = isFirst && !userTouched && (demo === 'hint' || demo === 'cracked' || t.stage > 0) ? '下面该你了，点一点试试'
-      : crispClass(t.item) + ' · ' + (crispClass(t.item) === '硬脆'
-          ? (t.bagged ? '隔着袋子，敲一敲硬壳' : '敲一敲硬壳，听它崩开')
-          : (t.bagged ? '隔着袋子，点出第一个小坑' : '点一点酥皮，听它裂开'))
+    const perItem = {
+      100: '点一点，捏开流蜜',
+      16: '敲一敲冰壳，咔嚓脆',
+      12: '敲碎糖衣，听它崩开',
+      80: '点一点，掰开酥皮',
+      101: '敲开糖衣，听它裂开',
+    }
+    const hint =
+      isFirst && !userTouched && (demo === 'hint' || demo === 'cracked' || t.stage > 0)
+        ? '该你啦，点一点'
+        : perItem[t.item] || '点一点试试'
     const size = (L.bagSize * subjectFrac(t.item)) / bagFrac
     ui.subject(t, L.cy, size, true, L.bagSize)
     if (isFirst && (demo === 'ring' || demo === 'cracked')) {
       const [ox, oy] = ui.tiltPoint(DEMO_U * size, DEMO_V * size)
       ui.demoRing(160 + ox, L.cy + oy, game.clock() - demoAt)
     }
-    ui.hintText(hint, L.hintY, { hand: true })
     ui.bagToggle(L.toggleY, t.bagged)
+    ui.hintText(displayTitle(t.item) + ' · ' + toys[t.item].kind, L.nameY, { size: 12, cx: 148 })
+    ui.hintText(hint, L.hintY, { hand: true, size: 13.5 })
     ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'again' })
     if (ui.helpOpen) ui.help()
   }

@@ -99,7 +99,7 @@ export const toys = [
   {
     id: 'berry',
     title: '糖壳草莓',
-    kind: '冰糖脆壳',
+    kind: '糖浆脆壳',
     taps: 14,
     color: 0,
     jam: [0.9, 0.015, 0.18],
@@ -131,7 +131,7 @@ export const toys = [
   {
     id: 'melon',
     title: '冰镇西瓜',
-    kind: '冰沙薄皮',
+    kind: '冰霜脆皮',
     taps: 14,
     color: 3,
     jam: [0.98, 0.12, 0.22],
@@ -228,7 +228,7 @@ export const toys = [
 export const firstItem = 100
 export const regular = [100, 16, 12, 80, 101]
 export const displayTitle = (id) => toys[id].title
-export const crispClass = (id) => ([16, 12].includes(id) ? '硬脆' : '酥脆')
+export const crispClass = (id) => ([16, 12, 101].includes(id) ? '硬脆' : '酥脆')
 // v41 袋子外框统一一致（占屏宽 78%），物品在袋内按真实相对大小分档缩小，
 // 袋内留白随物品大小变化（草莓最小留白最多，西瓜片最大留白最少）。
 export const bagFrac = 0.78

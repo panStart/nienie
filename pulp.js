@@ -209,7 +209,7 @@ export function makePulp(item, m, zones, bagged, sound) {
         const x = pitch * (col + (row & 1) * 0.5),
           y = pitch * (row * 0.866 + (k & 1) * 0.577),
           z = 0.071 + depth * level
-        const p = add(x, y, z, zones.cells[section])
+        const p = add(x, y, z, zones.cells[section] || zones.cells[section % zones.cells.length])
         p.layer = k
         p.cap = k === height - 1
         p.level = level
@@ -224,7 +224,7 @@ export function makePulp(item, m, zones, bagged, sound) {
         p.ink = 0.42 * level - seam + 0.13 * (p.u * p.u + p.v * p.v)
         p.support = 0.012 + 0.21 * (1 - p.level) ** 3
 
-        bySection[section].push(p)
+        ;(bySection[section] ??= []).push(p)
       }
     }
     // A filling is a second layer inside the first. A real fold carries

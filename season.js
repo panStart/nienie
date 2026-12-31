@@ -655,7 +655,7 @@ export const season = [
   [
     'melonpan',
     '菠萝油',
-    '掰酥',
+    '黄油酥皮',
     6,
     2,
     'wafer',
