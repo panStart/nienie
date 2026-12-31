@@ -174,7 +174,8 @@ export function bindFilm(THREE) {
       set(a, h?.a, 0)
       set(b, h?.b, 2)
     }
-    return { mesh, liner, update }
+    // 袋面印刷贴纸与袋膜共用同一套形变/光影 uniform，保证贴纸像印在膜上
+    return { mesh, liner, update, filmUniforms: material.uniforms }
   }
 
   return pouch

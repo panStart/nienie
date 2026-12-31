@@ -2,7 +2,7 @@
 // 纸面页眉/开场动画与袋子上的品牌贴纸共用同一份绘制逻辑，保证品牌形象一致。
 // env 提供：progress(0~1 裂壳动画进度，静态贴纸传 1)、font、linGrad、radGrad、disk、spark、line。
 export function drawBrandLogo(c, x, cy, env) {
-  const { progress = 1, font, linGrad, radGrad, disk, spark, line, iconOnly = false } = env
+  const { progress = 1, font, linGrad, radGrad, disk, spark, line, iconOnly = false, print = false } = env
   const p = progress
   c.save()
   c.translate(x, cy)
@@ -12,16 +12,16 @@ export function drawBrandLogo(c, x, cy, env) {
   c.translate(15, 1)
   c.rotate(-0.06)
   c.scale(1.07, 1.07)
-  // 落影
+  // 落影（袋面印刷版只留贴合的窄接触影，不做浮起投影）
   c.save()
-  c.fillStyle = 'rgba(150,55,95,0.28)'
+  c.fillStyle = print ? 'rgba(150,55,95,0.10)' : 'rgba(150,55,95,0.28)'
   c.beginPath()
-  c.ellipse(0.6, 13.6, 12.2, 3.2, 0, 0, 6.284)
+  c.ellipse(0.6, print ? 12.9 : 13.6, 12.2, print ? 2.2 : 3.2, 0, 0, 6.284)
   c.fill()
   c.restore()
-  // 白色贴纸外描边（带粉色厚底边）
+  // 白色贴纸外描边（带粉色厚底边；印刷版底边收薄，像油墨印在膜上）
   c.save()
-  c.translate(0.8, 1.8)
+  c.translate(print ? 0.25 : 0.8, print ? 0.55 : 1.8)
   c.fillStyle = '#efc9d6'
   c.beginPath()
   c.ellipse(0, 1.0, 13.9, 12.8, 0, 0, 6.284)
@@ -40,7 +40,7 @@ export function drawBrandLogo(c, x, cy, env) {
   c.fill()
   // 麻薯身体：底部厚度 + 径向果冻渐变
   c.beginPath()
-  c.ellipse(0.5, 3.4, 11.8, 10.7, 0, 0, 6.284)
+  c.ellipse(0.5, print ? 2.2 : 3.4, 11.8, 10.7, 0, 0, 6.284)
   c.fillStyle = '#cc466b'
   c.fill()
   const bg = radGrad(-4.4, -0.6, 1.2, 0, 1.6, 13.6, [[0, '#ffd9e0'], [0.45, '#ff92a6'], [1, '#ef4f77']])
@@ -163,7 +163,7 @@ export function drawBrandLogo(c, x, cy, env) {
     c.closePath()
   }
   c.save()
-  c.translate(0.4, 1.9)
+  c.translate(0.4, print ? 0.7 : 1.9)
   c.fillStyle = '#c56f3e'
   shellPath(1)
   c.fill()

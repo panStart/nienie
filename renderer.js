@@ -1,5 +1,5 @@
 import { webImages } from './platform.js'
-import { setPouchScale } from './pouchSpace.js'
+import { setPouchScale, pouchVS } from './pouchSpace.js'
 import { makeContact } from './contact.js'
 import { makeMold } from './moldSurface.js'
 import { makeSurface } from './volumeSurface.js'
@@ -244,7 +244,7 @@ export function createRenderer(canvas) {
     g.save()
     g.translate(36, 87)
     g.scale(4, 4)
-    drawBrandLogo(g, 0, 0, { progress: 1, font, linGrad, radGrad, disk, spark, line, iconOnly: true })
+    drawBrandLogo(g, 0, 0, { progress: 1, font, linGrad, radGrad, disk, spark, line, iconOnly: true, print: true })
     g.restore()
     const tex = new CanvasTexture(cv)
     tex.minFilter = LinearFilter
@@ -253,20 +253,89 @@ export function createRenderer(canvas) {
     return tex
   }
   const stickerTex = makeStickerTexture()
-  const stkOffset = { value: [0, 0] }
-  const stkSize = { value: [0, 0] }
+  // 袋面印刷 logo：坐标直接用袋框单位（-0.5..0.5），与袋膜共用 bend/press/cover，
+  // 细分网格随膜弯曲和按压形变，片元按褶皱法线调光并叠膜面高光，像印在袋上。
+  const stkOffset = { value: [0.28, 0.26] }
+  const stkSize = { value: [0.085, 0.085] }
+  const fu = bag.filmUniforms
   const stickerMat = new SpinMaterial({
-    uniforms: { viewport, map: { value: stickerTex }, stkOffset, stkSize },
+    uniforms: {
+      viewport: bagViewport,
+      map: { value: stickerTex },
+      stkOffset,
+      stkSize,
+      wrapped: fu.wrapped,
+      pouchK: fu.pouchK,
+      gripA: fu.gripA,
+      gripB: fu.gripB,
+      a: fu.a,
+      b: fu.b,
+      drag: fu.drag,
+      cover: fu.cover,
+    },
     transparent: true,
     side: DoubleSide,
     depthTest: false,
     depthWrite: false,
-    vertexShader: `uniform vec4 viewport; uniform vec2 stkOffset; uniform vec2 stkSize; varying vec2 vUv;
-      void main(){ vUv=vec2(uv.x,1.0-uv.y); gl_Position=vec4(viewport.xy+(stkOffset+position.xy*stkSize)*viewport.zw, 0.0, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; varying vec2 vUv;
-      void main(){ vec4 c=texture2D(map,vUv); if(c.a<.02) discard; gl_FragColor=c; }`,
+    vertexShader:
+      pouchVS +
+      `uniform vec4 viewport; uniform vec2 stkOffset; uniform vec2 stkSize;
+      uniform vec4 a, b, drag;
+      varying vec2 vUv; varying vec2 vBag; varying vec2 vShift;
+      vec4 press(vec2 v, float force, vec2 motion){
+        float d=dot(v,v);
+        float spread=exp(-d*17.)*force;
+        float contact=exp(-d*102.)*force;
+        return vec4((motion*.24+v*.084)*spread+v*.24*contact,-v*contact*7.4);
+      }
+      void main(){
+        vUv=vec2(uv.x,1.0-uv.y);
+        vec2 p=stkOffset+position.xy*2.0*stkSize;
+        vBag=p;
+        vec4 load=press(p-a.xy,a.w,drag.xy)+press(p-b.xy,b.w,drag.zw);
+        float pin=1.-smoothstep(.285,.387,max(abs(p.x),abs(p.y)));
+        vec2 bent=bend(p);
+        vShift=pin*load.xy+bent-p;
+        gl_Position=vec4(viewport.xy+(p+vShift)*viewport.zw, 0.0, 1.0);
+      }`,
+    fragmentShader: `precision highp float;
+      uniform sampler2D map; uniform sampler2D cover;
+      varying vec2 vUv; varying vec2 vBag; varying vec2 vShift;
+      float box(vec2 v, vec2 radius) {
+        vec2 d=abs(v)/radius;
+        return 1.-smoothstep(.60,1.31,max(d.x,d.y));
+      }
+      void main(){
+        vec2 bagUv=vBag+.5;
+        vec4 film=texture2D(cover,bagUv);
+        vec2 fold=(film.rg-.5)*0.82;
+        // 印刷图案被褶皱轻微拉偏，与膜面纹理对齐
+        vec2 uv=vUv+fold*0.014+vShift*0.35;
+        vec4 c=texture2D(map,uv);
+        // 贴合的窄接触影：采样右下偏移的轮廓，只在图案外露出一线
+        float sh=texture2D(map,uv-vec2(.010,.014)).a;
+        float shadow=sh*(1.-c.a)*.16;
+        if(c.a<.02 && shadow<.01) discard;
+        // 与袋膜同一套光影：褶皱法线决定明暗，膜面高光盖在印刷层之上
+        vec3 n=normalize(vec3(fold,1.));
+        vec2 m=vec2(.862*n.x+.507*n.y,.862*n.y-.507*n.x);
+        m+=.083*(bagUv-.5)+vShift*.75;
+        float window=box(m-vec2(-.318,-.038),vec2(.056,.237));
+        float strip=box(m-vec2(.17,-.271),vec2(.286,.028));
+        float fill=box(m-vec2(.321,.105),vec2(.034,.273));
+        float ridge=smoothstep(.11,.58,length(fold));
+        float gloss=window*.30+strip*.26+fill*.24+ridge*.10;
+        float shade=.86+.22*smoothstep(-.35,.45,fold.x+fold.y);
+        vec3 ink=c.rgb*shade;
+        ink=mix(ink,vec3(1.,.985,.99),gloss*.55);
+        // 油墨半透明融合：不完全遮住膜面，边缘自然羽化
+        float alpha=c.a*.94;
+        vec3 col=mix(vec3(.62,.30,.42),ink,clamp(c.a*3.,0.,1.));
+        gl_FragColor=vec4(col,max(alpha,shadow));
+      }`,
   })
-  const stickerMesh = new Mesh(new PlaneGeometry(2, 2), stickerMat)
+  const stickerGeo = new PlaneGeometry(1, 1, 28, 28)
+  const stickerMesh = new Mesh(stickerGeo, stickerMat)
   stickerMesh.renderOrder = 10
   stickerMesh.matrixAutoUpdate = false
   stickerMesh.frustumCulled = false
@@ -485,14 +554,12 @@ export function createRenderer(canvas) {
       )
       const bagK = loc.size / bagSize
       if (toy.bagged && skins.film) {
-        // 贴纸位置按袋框换算到物品 viewport 单位，右下角贴在袋膜上（横向 logo 按纹理比例铺开）
+        // 印刷 logo 直接锚在袋框右下角（袋框单位），随袋膜形变，不随物品缩放漂移
         stickerMesh.visible = true
-        const invK = 1 / Math.max(0.2, bagK)
-        const halfW = 0.085 * invK
-        stkOffset.value[0] = 0.28 * invK
-        stkOffset.value[1] = 0.26 * invK
-        stkSize.value[0] = halfW
-        stkSize.value[1] = halfW * (STICKER_H / STICKER_W)
+        stkOffset.value[0] = 0.28
+        stkOffset.value[1] = 0.26
+        stkSize.value[0] = 0.085
+        stkSize.value[1] = 0.085 * (STICKER_H / STICKER_W)
       }
       if (!final) shell.update(toy, model, t)
       if (toy.bagged) toy.deform(model.mesh)
