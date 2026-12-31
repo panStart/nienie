@@ -31,10 +31,10 @@ from foodlib import (
 
 
 # ============================================================ 糖葫芦 (item 101)
-# 两串并排、上下错落：左串略高，右串略低
-TH_STICKS = [(-0.145, -0.055), (0.145, 0.055)]
-TH_BALLS = [(-0.145, -0.285), (-0.145, -0.05), (-0.145, 0.185),
-            (0.145, -0.175), (0.145, 0.06), (0.145, 0.295)]
+# 两串并排靠拢贴合、上下错落：左串略高，右串略低（球体斜向相触）
+TH_STICKS = [(-0.105, -0.055), (0.105, 0.055)]
+TH_BALLS = [(-0.105, -0.285), (-0.105, -0.05), (-0.105, 0.185),
+            (0.105, -0.175), (0.105, 0.06), (0.105, 0.295)]
 TH_R = 0.118
 
 
@@ -132,8 +132,9 @@ def th_art(state):
         # rim light arc bottom
         od.arc([cxp - r * 0.96, cyp - r * 0.96, cxp + r * 0.96, cyp + r * 0.96], 20, 155, fill=(255, 150, 110, 90), width=int(r * 0.06))
     # contact shadows between balls (narrow seam at the center)
-    for yy_c in (-0.0995, 0.111):
-        od.ellipse([px(-0.062), py(yy_c - 0.010), px(0.062), py(yy_c + 0.010)], fill=(78, 6, 10, 105))
+    for cx_s, dy_s in TH_STICKS:
+        for yy_c in (-0.1675 + dy_s, 0.0675 + dy_s):
+            od.ellipse([px(cx_s - 0.062), py(yy_c - 0.010), px(cx_s + 0.062), py(yy_c + 0.010)], fill=(78, 6, 10, 105))
     over = over.filter(ImageFilter.GaussianBlur(2.0 * SS))
     img = Image.alpha_composite(img.convert('RGBA'), over)
     return img.convert('RGB')
@@ -213,7 +214,7 @@ def make_tanghulu():
 def make_tanghulu_mold():
     random.seed(101)
     pitch, pscale = 0.117, 0.342
-    anchors = TH_BALLS + [(-0.145, -0.14), (0.145, 0.14)]
+    anchors = TH_BALLS + [(-0.105, -0.14), (0.105, 0.14)]
     stamps, ins = [], []
     for row in range(-8, 9):
         for col in range(-8, 9):
