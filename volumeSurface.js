@@ -199,11 +199,16 @@ void main(){
    vec2 k=smoothstep(vec2(.065),vec2(.935),fract(p));
    vec2 b=floor(p);
    vec3 paint=vec3(0.);
-   for(int j=0;j<9;j++){
-     vec2 d=abs(vec2(mod(float(j),3.),floor(float(j)/3.))-b-k);
-     vec2 w=max(vec2(0.),1.-d);
-     paint+=keys[j]*w.x*w.y;
-   }
+   // 常量下标展开，避免 iOS uniform 数组动态下标读故障
+   { vec2 d=abs(vec2(0.,0.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[0]*w.x*w.y; }
+   { vec2 d=abs(vec2(1.,0.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[1]*w.x*w.y; }
+   { vec2 d=abs(vec2(2.,0.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[2]*w.x*w.y; }
+   { vec2 d=abs(vec2(0.,1.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[3]*w.x*w.y; }
+   { vec2 d=abs(vec2(1.,1.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[4]*w.x*w.y; }
+   { vec2 d=abs(vec2(2.,1.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[5]*w.x*w.y; }
+   { vec2 d=abs(vec2(0.,2.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[6]*w.x*w.y; }
+   { vec2 d=abs(vec2(1.,2.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[7]*w.x*w.y; }
+   { vec2 d=abs(vec2(2.,2.)-b-k); vec2 w=max(vec2(0.),1.-d); paint+=keys[8]*w.x*w.y; }
    tint=paint;
  }else if(recipe.x>.5&&recipe.y<.5&&recipe.z<.001){
    tint=mix(vec3(.96,.29,.018),vec3(1.,.615,.091),smoothstep(.02,.88,local.z));

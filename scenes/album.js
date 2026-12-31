@@ -22,6 +22,12 @@ export function drawAlbum(ui, game) {
     rect(x, y, w, hh, 16, '#fffdf6e8', current ? ui.hot : '#e4d2b8', current ? 2.4 : 1.2)
     const s = Math.min(hh - 34, w - 16)
     ui.tile(id, x + (w - s) / 2, y + 4, s)
+    // 收集进度可见：捏过次数徽标（无新字形，只用 × 与数字）
+    const n = game.archive.data.got[id]?.n || 0
+    if (n > 0) {
+      rect(x + w - 44, y + 6, 38, 18, 9, '#ff8fab')
+      text('×' + n, x + w - 25, y + 15, 12, '#fffbfc', 'center', 800, 36)
+    }
     text(displayTitle(id) + ' · ' + crispClass(id), x + w / 2, y + hh - 16, 15, ink, 'center', 700, w - 10)
     ui.hit('open' + id, x, y, w, hh)
   })

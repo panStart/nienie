@@ -619,10 +619,8 @@ export function makePaper(view) {
     const size = opts.size || 12.5,
       textStr = String(s || '')
     c.font = '800 ' + size + 'px ' + font
-    if ('letterSpacing' in c) c.letterSpacing = '0.5px'
     const maxW = opts.maxW || 240,
       tw = Math.min(maxW, c.measureText(textStr).width)
-    if ('letterSpacing' in c) c.letterSpacing = '0px'
     const hand = !!opts.hand,
       iconW = hand ? size * 1.3 : 0,
       gap = hand ? size * 0.52 : 0,
@@ -634,14 +632,12 @@ export function makePaper(view) {
     c.textAlign = 'left'
     c.textBaseline = 'middle'
     c.lineJoin = 'round'
-    if ('letterSpacing' in c) c.letterSpacing = '0.5px'
     // 白色描边让提示文字在花瓣背景上更清晰
     c.strokeStyle = 'rgba(255,248,250,0.9)'
     c.lineWidth = 2.8
     c.strokeText(textStr, x0 + iconW + gap, y + 0.5, maxW)
     c.fillStyle = opts.color || '#8f4a66'
     c.fillText(textStr, x0 + iconW + gap, y + 0.5, maxW)
-    if ('letterSpacing' in c) c.letterSpacing = '0px'
     c.restore()
   }
 
@@ -943,7 +939,7 @@ export function makePaper(view) {
     const paras = [
       ['点一点', '破开脆壳，听它咔嚓裂开。'],
       ['详情里拖动', '揉开夹心，双指合拢再拉开。'],
-      ['点缩略图', '换一款；粉色按钮重捏；袋下开关装袋 / 去袋。'],
+      ['点图鉴或下一个', '换一款；粉色按钮重捏；袋下开关装袋 / 去袋。'],
     ]
     const maxW = wd - padX * 2
     const wrapped = paras.map((seg) => wrapHelp(seg, maxW))
