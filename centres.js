@@ -13,7 +13,7 @@ const fillings = {
   bun: ['热奶黄沙', 'yolk', 0xffb523, 0xffe389, 38, 78],
   pudding: ['焦糖奶冻', 'custard', 0xffe692, 0x97461b, 22, 72],
   grape: ['青提啵啵', 'gel', 0xb7ec44, 0xfcfca1, 20, 52],
-  berry: ['草莓冰酪', 'shake', 0xf31c46, 0xfff1d5, 33, 76],
+  berry: ['草莓糖浆', 'shake', 0xf31c46, 0xfff1d5, 33, 76],
   chicken: ['熔岩芝士', 'cheese', 0xffa712, 0xfff3a3, 27, 80],
   durian: ['榴莲蓉', 'clay', 0xffd24a, 0xfff5b4, 38, 98],
   ramen: ['香酥面屑', 'flaky', 0xe79926, 0x0, 0, 72],
@@ -81,7 +81,7 @@ const fillings = {
   stackburger: ['双层芝士', 'cheese', 0xffa719, 0xfff2a9, 37, 86],
   pizzapie: ['番茄芝士', 'cheese', 0xffe68c, 0xdb4117, 33, 69],
   pretzel: ['黄油碎酥', 'flaky', 0xe68a25, 0x0, 0, 65],
-  melonpan: ['菠萝冰油', 'ice', 0xffd86d, 0xfff4ab, 38, 81],
+  melonpan: ['黄油酥渣', 'ice', 0xffd86d, 0xfff4ab, 38, 81],
   yolk: ['溏心蛋黄', 'yolk', 0xff9009, 0xffe459, 16, 39],
   frank: ['咸香脆粒', 'flaky', 0xdfa052, 0x0, 0, 68],
   onigiri: ['梅心米粒', 'rice', 0xfff2dc, 0xd93d50, 20, 94],
@@ -101,8 +101,8 @@ const fillings = {
   sakuracake: ['草莓大福', 'mochi', 0xfff6e8, 0xc20b35, 42, 73],
   berrybar: ['脆巧莓冰', 'ice', 0xffcccf, 0x683725, 32, 95],
   jellykey: ['九味果冻', 'gel', 0xfc5888, 0x0, 0, 76],
-  sweetpotato: ['蜜薯流金', 'pulp', 0xd95f02, 0xff8f1f, 14, 90],
-  tanghulu: ['山楂果酱', 'pulp', 0xc81e2a, 0xffb07a, 26, 70],
+  sweetpotato: ['蜜薯黏沙', 'pulp', 0xd95f02, 0xff8f1f, 14, 90],
+  tanghulu: ['山楂糖衣', 'pulp', 0xc81e2a, 0xffb07a, 26, 70],
 }
 const custom = [
   null,

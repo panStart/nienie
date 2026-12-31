@@ -173,23 +173,39 @@ export function makeSound(host = dy) {
       if (name === 'jam') {
         const carbon = p.core === 'soda'
         const ice = !p.mode && (id === 54 || id === 60 || p.core === 'ice')
-        const tail = p.mode
-          ? ['', 'crackle', 'burstPulp', 'burstJuice', 'burstJelly', 'melt', 'stretchEnd', 'shush'][
-              p.mode
-            ]
-          : ice
-            ? 'clink'
-            : carbon
-              ? 'stream'
-              : p.dry
-                ? 'crackle'
-                : p.strand
-                  ? 'stretchEnd'
-                  : p.core === 'foam'
-                    ? 'shush'
-                    : 'melt'
+        // 首发 5 款破壳尾音按材质分档：红薯黏泥闷响、西瓜汁水、
+        // 草莓糖浆爆浆、菠萝包酥渣、糖葫芦硬糖脆响。
+        const materialTail = {
+          100: ['melt', 0.52, 260],
+          16: ['stream', 0.66, 150],
+          12: ['burstJuice', 0.58, 190],
+          80: ['crackle', 0.68, 180],
+          101: ['crackle', 0.76, 130],
+        }[id]
+        const tail = materialTail
+          ? materialTail[0]
+          : p.mode
+            ? ['', 'crackle', 'burstPulp', 'burstJuice', 'burstJelly', 'melt', 'stretchEnd', 'shush'][
+                p.mode
+              ]
+            : ice
+              ? 'clink'
+              : carbon
+                ? 'stream'
+                : p.dry
+                  ? 'crackle'
+                  : p.strand
+                    ? 'stretchEnd'
+                    : p.core === 'foam'
+                      ? 'shush'
+                      : 'melt'
         voice('shatter' + id, 0.84, false, mainBreak)
-        schedulePart(residue, tail, carbon ? 0.74 : p.dry ? 0.64 : 0.47, carbon ? 125 : ice ? 170 : 216)
+        schedulePart(
+          residue,
+          tail,
+          materialTail ? materialTail[1] : carbon ? 0.74 : p.dry ? 0.64 : 0.47,
+          materialTail ? materialTail[2] : carbon ? 125 : ice ? 170 : 216,
+        )
         if (ice && id === 54) schedulePart(residue, 'shush', 0.47, 805)
         if (p.split && !p.dry && p.strand) contact('pop', 0.57, 1, 0.37 * p.strand)
       } else if (name === 'split') note('split', 0.61)
@@ -236,7 +252,16 @@ export function makeSound(host = dy) {
     if (muted || blocked || !visible || filmOnly || speed < 0.04) return hushBeds()
     const amp = Math.min(0.6, Math.sqrt(speed) * 0.57) * (bag ? 0.79 : 1)
     bed(rubbing, (pair ? 'pull' : 'knead') + id, amp * (mode ? 0.49 : 1))
-    bed(filling, timbres[mode], amp * (mode === 1 ? 0.91 : 0.52))
+    // 默认配方也给材质底噪：红薯黏泥、西瓜/草莓汁水、菠萝包/糖葫芦脆渣。
+    const materialBed = {
+      100: ['melt', 0.62],
+      16: ['stream', 0.72],
+      12: ['stream', 0.48],
+      80: ['crackle', 0.78],
+      101: ['crackle', 0.9],
+    }[id]
+    if (!mode && materialBed) bed(filling, materialBed[0], amp * materialBed[1])
+    else bed(filling, timbres[mode], amp * (mode === 1 ? 0.91 : 0.52))
   }
   function silence() {
     for (const t of delays) clearTimeout(t)

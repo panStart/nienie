@@ -240,21 +240,59 @@ export function resolve(i, recipe, f, orig) {
     volume,
     packing,
   })
-  // vc_nienie 借鉴：材质行为本身不同。首发 6 款默认配方下，
-  // 酥脆（菠萝油/流沙咸蛋）塑性压痕不回弹；硬脆（西瓜/草莓）
-  // 壳更抗压、汁水低黏度铺开更远。
+  // 首发 5 款按真实食物材质分档（仅默认配方，不影响自定义手感）：
+  // 红薯是黏沙薯泥，西瓜是多汁冰粒，草莓是糖浆脆壳，
+  // 菠萝包是酥渣裹黄油膜，糖葫芦是硬糖衣崩脆后露山楂肉。
+  // dragLoss 越低速度衰减越快（越黏滞）；glide 越高越容易滑开；
+  // thread 给揉泥/双指拉开时的短拉丝，grains 给沙感颗粒摩擦。
   if (!recipe && !f.flavor) {
-    if (i === 80 || i === 4) {
+    const materialFeel = {
+      // 烤红薯：低自由水、高固形物、细沙颗粒、强黏聚、塑性留痕、慢回弹。
+      100: {
+        water: 0.035, slush: 0.82, grains: 0.72, cohesion: 0.78, solids: 0.93,
+        plastic: 0.92, rebound: 0.012, yieldRate: 0.46, dragLoss: 0.48,
+        glide: 0.72, stretch: 1.9, thread: 0.72, count: 58, radius: 0.036,
+        cover: 0.82, spread: 0.16, drag: 14, resistance: 0.92, shatter: 3,
+        fold: 1.05, jet: 0.72, tail: 'melt',
+      },
+      // 冰镇西瓜：自由汁水最多、冰粒粗、黏聚低，破壳后快速铺开摊平。
+      16: {
+        water: 0.42, slush: 0.88, grains: 0.78, cohesion: 0.3, solids: 0.34,
+        plastic: 0.18, rebound: 0.008, yieldRate: 0.28, dragLoss: 0.82,
+        glide: 1.65, stretch: 1.25, thread: 0, count: 64, radius: 0.034,
+        cover: 0.92, spread: 0.31, drag: 6.5, resistance: 0.95, shatter: 8,
+        fold: 0.72, jet: 1.18, tail: 'stream',
+      },
+      // 糖壳草莓：糖衣先脆裂，里面是带籽果浆，黏度中等、能短拉丝。
+      12: {
+        water: 0.2, slush: 0.34, grains: 0.18, cohesion: 0.62, solids: 0.68,
+        plastic: 0.48, rebound: 0.025, yieldRate: 0.3, dragLoss: 0.62,
+        glide: 1.05, stretch: 1.75, thread: 0.48, count: 42, radius: 0.04,
+        cover: 0.88, spread: 0.27, drag: 9.5, resistance: 1.35, shatter: 7,
+        fold: 0.9, jet: 1.02, tail: 'burstJuice',
+      },
+      // 菠萝包：酥皮碎渣多、黄油只成薄膜，压下去基本不回弹、不流淌。
+      80: {
+        water: 0.025, slush: 0.62, grains: 0.58, cohesion: 0.38, solids: 0.88,
+        plastic: 0.96, rebound: 0.006, yieldRate: 0.52, dragLoss: 0.44,
+        glide: 0.58, stretch: 1.15, thread: 0.18, count: 66, radius: 0.034,
+        cover: 0.34, spread: 0.24, drag: 15, resistance: 0.88, shatter: 6,
+        fold: 0.78, jet: 0.62, tail: 'crackle',
+      },
+      // 糖葫芦：糖衣最硬、最脆，崩开碎片多；山楂肉酸黏但不稀。
+      101: {
+        water: 0.09, slush: 0.46, grains: 0.34, cohesion: 0.58, solids: 0.8,
+        plastic: 0.34, rebound: 0.014, yieldRate: 0.26, dragLoss: 0.58,
+        glide: 0.88, stretch: 1.45, thread: 0.34, count: 48, radius: 0.038,
+        cover: 0.72, spread: 0.22, drag: 11, resistance: 1.65, shatter: 10,
+        fold: 0.82, jet: 0.92, tail: 'crackle',
+      },
+    }[i]
+    if (materialFeel) Object.assign(resolved, materialFeel)
+    if (i === 4) {
       resolved.plastic = Math.max(resolved.plastic, 0.85)
       resolved.rebound *= 0.35
       resolved.yieldRate = Math.max(resolved.yieldRate, 0.32)
-    }
-    if (i === 16 || i === 12 || i === 101) {
-      resolved.resistance *= 1.25
-      resolved.spread = (resolved.spread || 0.2) * 1.35
-      resolved.cover = Math.min(0.9, (resolved.cover || 0.4) * 1.15)
-      resolved.glide *= 1.2
-      resolved.rebound *= 0.6
     }
   }
   return resolved
