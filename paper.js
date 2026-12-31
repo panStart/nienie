@@ -404,51 +404,24 @@ export function makePaper(view) {
 
   // ---------- 布局 ----------
   function playLayout() {
-    // 首页避宿主右侧互动列与底部文案：袋子收一圈、元素拉开间距、底栏左收；
-    // 详情袋子上提，减少上方留白。装袋开关在袋体最低角下方，不被遮挡。
+    // 中间最大化：页眉压到安全区最上方，操作排压到宿主「进入详情」正上方，
+    // 两者之间的全部纵向空间都给袋子操作区。
     const detail = curScene === 'detail'
-    // 袋子操作区位置尺寸保持原样：先按原布局算 bagSize/cy，不受下方元素移动影响。
-    // 下方元素整体往上靠：以袋底为锚，开关→提示→底部菜单统一 14 间距。
-    const GAP = detail ? 14 : 10,
-      TEXT = 12.5,
-      TOGGLE_H = 24
-    const topY = safeTop,
-      botY = safeBottom,
-      refNavY = botY - 56,
-      refHintY = refNavY - 24,
-      refToggleY = refHintY - 42,
-      areaBottom = refToggleY - 10,
-      areaTop = topY + (detail ? 68 : 78),
-      bagSize = Math.max(140, Math.min(detail ? 270 : 258, (areaBottom - areaTop) / 1.04))
-    let cy = detail
-        ? areaTop + bagSize * 0.55 + 4
-        : Math.min((areaTop + areaBottom) / 2, areaBottom - bagSize * 0.55)
-    const bagBottom = cy + bagSize * 0.72
-    // Feed 宿主「进入详情」按钮与底部文案占下部约 24% 高度，安全区未必包含它：
-    // 下方整组（开关→提示→选款菜单）改按宿主按钮上方锚定上移，等距 GAP，
-    // 菜单底边停在约 75.8% 屏高，不被宿主遮挡；开关不压袋体下缘。
-    let toggleY, hintY, navY
-    if (detail) {
-      toggleY = bagBottom + GAP
-      hintY = toggleY + TOGGLE_H + GAP + TEXT / 2
-      navY = hintY + TEXT / 2 + GAP - 2.5
-    } else {
-      navY = Math.min(botY - 40, H * 0.758 - 40)
-      hintY = navY - GAP - TEXT / 2 + 2.5
-      toggleY = Math.max(hintY - TEXT / 2 - GAP - TOGGLE_H, cy + bagSize * 0.52 + 4)
-      hintY = toggleY + TOGGLE_H + GAP + TEXT / 2
-      navY = hintY + TEXT / 2 + GAP - 2.5
-      // 短屏时整组连同袋子一起上移，保证菜单底边不进宿主按钮区
-      const overflow = navY + 40 - H * 0.758
-      if (overflow > 0) {
-        cy -= overflow
-        toggleY -= overflow
-        hintY -= overflow
-        navY -= overflow
-      }
-    }
-    const nameY = toggleY - GAP - TEXT / 2
-    return { topY, botY, navY, hintY, nameY, areaTop, areaBottom, bagSize, cy, toggleY }
+    const GAP = 8, TEXT = 12.5, ROW_H = 32
+    const topY = safeTop, botY = safeBottom
+    const headerY = topY + 23
+    const areaTop = topY + 44
+    // Feed 宿主「进入详情」按钮约在 78% 屏高，操作排底边停在其正上方；
+    // 详情页无此按钮，同样下压以放大中间区。
+    const opsBottom = Math.max(H * 0.62, Math.min(H * (detail ? 0.8 : 0.765), safeBottom - 6))
+    const toggleY = opsBottom - ROW_H
+    const hintY = toggleY - GAP - TEXT / 2
+    const bagBottom = hintY - TEXT / 2 - GAP
+    const bagSize = Math.max(150, Math.min(282, (bagBottom - areaTop) / 0.92))
+    const cy = (areaTop + bagBottom) / 2
+    const navY = toggleY
+    const nameY = hintY
+    return { topY, botY, headerY, navY, hintY, nameY, areaTop, areaBottom: opsBottom, bagSize, cy, toggleY }
   }
 
   // ---------- 品牌与页眉（「咔滋捏捏」裂壳团子：立体果冻麻薯 + 裂开的脆糖壳 + 有层次的双色贴纸字） ----------
@@ -572,10 +545,20 @@ export function makePaper(view) {
     disk(cx - r * 0.34, cy - r * 0.44, r * 0.1, 'rgba(255,255,255,0.9)')
   }
 
+  function iconAlbum(x, y, col) {
+    // 图鉴：四格小图
+    c.save(); c.translate(x, y); c.fillStyle = col
+    for (const [dx, dy] of [[-5.5,-5.5],[1.5,-5.5],[-5.5,1.5],[1.5,1.5]]) {
+      roundPath(dx, dy, 5.5, 5.5, 1.6); c.fill()
+    }
+    c.restore()
+  }
+
   function header({ soundOn, vibOn } = {}, cy = 26) {
     drawLogo(10, cy)
     // 右上圆形设置钮：只保留声音 / 震动
     const defs = [
+      { id: 'album', on: true, draw: (x, y, col) => iconAlbum(x, y, col) },
       { id: 'mute', on: soundOn, draw: (x, y, col) => iconSound(x, y, col, soundOn) },
       {
         id: 'vibration',
@@ -704,7 +687,7 @@ export function makePaper(view) {
       ph = height - 3.2,
       py = y + 1.6
     rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(232,130,165,0.18)')
-    const ag = linGrad(0, py, 0, py + ph, [[0, '#8f4d67'], [0.55, '#733850'], [1, '#5a293e']])
+    const ag = linGrad(0, py, 0, py + ph, [[0, '#ff8fab'], [1, '#ff5d81']])
     rect(px, py, pw, ph, ph / 2, ag)
     c.save()
     c.beginPath()
@@ -722,6 +705,29 @@ export function makePaper(view) {
     c.fillStyle = bagged ? '#fffbfc' : '#a8748a'
     c.fillText('装袋', x + half + half / 2, y + height / 2 + 0.6)
     hit('wrap', x, y, width, height)
+  }
+
+  function actionRow(y, bagged, resetId = 'again') {
+    // 袋子开关 + 下一个 + 重置 一排，居中偏左避宿主右侧互动列
+    const toggleW = 92, nextW = 82, resetD = 32, gap = 8, rowH = 32
+    const total = toggleW + gap + nextW + gap + resetD
+    const sx = (320 - total) / 2 - 14
+    bagToggle(y + (rowH - 24) / 2, bagged, sx)
+    // 下一个胶囊
+    const nx = sx + toggleW + gap
+    rect(nx, y + 2.9, nextW, rowH - 4, (rowH - 4) / 2, '#d88ba5')
+    const ng = linGrad(0, y, 0, y + rowH, [[0, '#ff8fab'], [1, '#ff5d81']])
+    rect(nx, y, nextW, rowH - 4, (rowH - 4) / 2, ng, '#ffc4d5', 1.1)
+    c.font = '800 13px ' + font; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.fillStyle = '#fffbfc'; c.fillText('下一个', nx + nextW / 2, y + (rowH - 4) / 2 + 0.6)
+    hit('next', nx, y, nextW, rowH, true)
+    // 重置粉圆钮
+    const rx = nx + nextW + gap + resetD / 2, cy2 = y + rowH / 2 - 2, rr = resetD / 2
+    disk(rx, cy2 + 3, rr, '#d88ba5'); disk(rx, cy2 + 1.6, rr, '#f5bfd0')
+    const rg = linGrad(0, cy2 - rr, 0, cy2 + rr, [[0, '#ff8fab'], [1, '#ff5d81']])
+    disk(rx, cy2, rr, rg); ring(rx, cy2, rr - 0.8, 'rgba(255,255,255,0.8)', 1.3)
+    drawResetIcon(rx, cy2 + 0.4, '#fffaf5', 7.4, 2.7)
+    hit(resetId, rx - rr - 3, cy2 - rr - 3, resetD + 6, resetD + 6, true)
   }
 
   function thumbFor(id) {
@@ -1169,6 +1175,7 @@ export function makePaper(view) {
     hintText,
     nav,
     bagToggle,
+    actionRow,
     meter,
     demoRing,
     help,

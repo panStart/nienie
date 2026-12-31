@@ -116,7 +116,7 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     ui.header({
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
-    }, L.topY + 36)
+    }, L.headerY)
     const isFirst = t.item === firstItem
     if (isFirst && demo === 'waiting' && !userTouched && !demoTimer && t.stage === 0)
       demoTimer = setTimeout(demoTick, 600)
@@ -137,9 +137,8 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
       const [ox, oy] = ui.tiltPoint(DEMO_U * size, DEMO_V * size)
       ui.demoRing(160 + ox, L.cy + oy, game.clock() - demoAt)
     }
-    ui.bagToggle(L.toggleY, t.bagged)
     ui.hintText(hint, L.hintY, { hand: true, size: 12.5 })
-    ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'again' })
+    ui.actionRow(L.toggleY, t.bagged, 'again')
     if (ui.helpOpen) ui.help()
   }
   return {
