@@ -111,11 +111,7 @@ export function makeSound(host = dy) {
         } catch {}
       }
       lane.started = true
-      // v28 音色：脆响类每次播放速率微变（配合离线均衡/降调处理），与原版区分
-      const crisp = /^(snapCoat|crackle|shatter|split|tear)/.test(key)
-      try {
-        a.playbackRate = crisp ? 0.95 + Math.random() * 0.08 : 1
-      } catch {}
+      // 不做音频变速（抖音容器不允许）：音色变化靠 snapCoat 三套变体轮换与 one() 的随机选档
       if (loop) a.loop = true
       a.volume = clamp(v * 0.9)
       a.play()?.catch?.(() => {})

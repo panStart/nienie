@@ -545,12 +545,12 @@ export function createDetail(game, ui) {
     ui.header({
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
-    }, L.topY + 26)
+    }, L.topY + 40)
     const size = (L.bagSize * subjectFrac(t.item)) / bagFrac
     ui.subject(t, L.cy, size, true, L.bagSize)
     const hint = slide.error ? '加载失败，点一下重试' : slide.waiting ? '正在加载…' : status(t, game.clock())
     ui.hintText(hint, L.hintY, { hand: false })
-    ui.bagToggle(L.topY + 54, t.bagged)
+    ui.bagToggle(L.toggleY, t.bagged)
     ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'reset' })
     if (ui.helpOpen) ui.help()
   }

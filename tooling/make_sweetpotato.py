@@ -13,20 +13,36 @@ import math, os, random, struct
 from PIL import Image, ImageDraw, ImageFilter
 from foodlib import ROOT, S, SS, R, clamp, smoothstep, mix, px, py, write_bin
 
-LX, RY, EXP, ZS = 0.44, 0.205, 0.72, 0.78
-
-
+# 细长纺锤形烤红薯：左端圆钝、右端渐尖，带轻微弯曲
+LX, RY, EXP, ZS = 0.46, 0.212, 0.66, 0.92
+SPLIT_X0, SPLIT_X1 = -0.225, 0.275
 
 
 def radius(x):
     u = x / LX
     a = max(0.0, 1.0 - u * u)
-    return RY * (a ** EXP) * (1.0 + 0.022 * math.sin(u * 9.5 + 0.6) + 0.012 * math.sin(u * 21.0 + 2.1))
+    e = EXP + 0.20 * u
+    return RY * (a ** e) * (1.0 - 0.07 * u) * (1.0 + 0.028 * math.sin(u * 8.5 + 0.6) + 0.014 * math.sin(u * 19.0 + 2.1))
 
 
 def spine(x):
     u = x / LX
-    return -0.022 * (1.0 - u * u) - 0.016 * u
+    return -0.040 * (1.0 - u * u) - 0.016 * u
+
+
+# 烤裂口：沿薯身纵向，中心略呈波浪，两端收尖
+def split_center(x):
+    return spine(x) + 0.010 * math.sin(x * 26.0 + 1.1)
+
+
+def split_half(x):
+    if x <= SPLIT_X0 or x >= SPLIT_X1:
+        return 0.0
+    t = (x - SPLIT_X0) / (SPLIT_X1 - SPLIT_X0)
+    return 0.030 * (math.sin(math.pi * t) ** 0.65) * (1.0 + 0.16 * math.sin(t * 13.0 + 0.7))
+
+
+BCX, BCY = 0.012, spine(0.012)
 
 
 def inside(x, y, margin=0.0):
@@ -54,6 +70,13 @@ def build_mesh():
             if front:
                 bump = 1.0 + 0.05 * math.sin(x * 26.0 + th * 2.2 + 0.7) + 0.03 * math.sin(x * 55.0 - th * 3.1 + 1.4)
             z = R * ZS * sz * (bump if front else 0.82)
+            if front:
+                hw = split_half(x)
+                if hw > 0.0:
+                    gy = abs(y - split_center(x)) / (hw * 1.5)
+                    if gy < 1.6:
+                        t = (x - SPLIT_X0) / (SPLIT_X1 - SPLIT_X0)
+                        z -= 0.017 * math.exp(-(gy * 1.25) ** 2) * (math.sin(math.pi * t) ** 0.5)
             ring.append(len(verts))
             verts.append([x, y, z])
         rings.append(ring)
@@ -92,23 +115,23 @@ def burst_verts(v0):
     for x, y, z in v0:
         nx, ny, nz = x, y, z
         if z > 0.015:
-            dx = (x - 0.012) / 0.195
-            dy = (y + 0.004) / 0.094
+            dx = (x - BCX) / 0.195
+            dy = (y - BCY) / 0.100
             d = math.hypot(dx, dy)
             ang = math.atan2(dy, dx)
             wob = 1.0 + 0.10 * math.sin(ang * 5 + 1.2) + 0.06 * math.sin(ang * 3 - 0.5) + 0.04 * math.sin(ang * 7 + 0.8)
             dd = d / wob
             if dd < 1.22:
                 s = smoothstep(1.22, 0.12, dd)
-                nz -= 0.205 * s + 0.055 * s * s
+                nz -= 0.235 * s + 0.062 * s * s
                 rim = math.exp(-((dd - 0.95) / 0.16) ** 2)
                 ln = math.hypot(dx, dy) or 1.0
-                nx += (dx / ln) * 0.007 * rim
-                ny += (dy / ln) * 0.007 * rim
-                nz += 0.020 * rim
+                nx += (dx / ln) * 0.008 * rim
+                ny += (dy / ln) * 0.008 * rim
+                nz += 0.022 * rim
                 # organic vertical cracks around the opening
                 crack = max(0.0, math.sin(ang * 9 + 0.4)) ** 6
-                nz -= 0.014 * crack * smoothstep(1.55, 0.95, dd) * smoothstep(0.6, 1.0, dd)
+                nz -= 0.016 * crack * smoothstep(1.55, 0.95, dd) * smoothstep(0.6, 1.0, dd)
         out.append([nx, ny, nz])
     return out
 
@@ -167,12 +190,12 @@ def base_pixels():
     x1 = min(R, int(px(LX)) + 1)
     y0 = max(0, int(py(-0.32)))
     y1 = min(R, int(py(0.32)) + 1)
-    dark = (98, 38, 46)
-    mid = (138, 56, 62)
-    main = (176, 82, 84)
-    light = (208, 122, 100)
-    warm = (232, 164, 130)
-    rust = (162, 88, 64)
+    dark = (50, 20, 32)
+    mid = (96, 34, 50)
+    main = (140, 52, 66)
+    light = (190, 96, 92)
+    warm = (234, 164, 118)
+    rust = (118, 44, 46)
     for yy in range(y0, y1):
         y = (yy + 0.5) / R - 0.5
         for xx in range(x0, x1):
@@ -210,9 +233,10 @@ def base_pixels():
                 c = mix(c, dark, (patch - 0.16) * 0.62)
             elif patch < -0.20:
                 c = mix(c, rust, (-patch - 0.20) * 0.50)
-            # fine baked grain / pores (non-directional, no stripe ridges)
+            # 烤皮纹理：纵向纤维丝 + 细颗粒
             grain = 0.5 + 0.5 * math.sin(x * 360.0 + 1.9 * math.sin(y * 270.0)) * math.sin(y * 330.0 - 1.4 * math.sin(x * 230.0))
-            lum = 0.95 + 0.06 * (grain - 0.5) + 0.04 * (n - 0.5)
+            fiber = 0.5 + 0.5 * math.sin((y - spine(x)) * 420.0 + 2.2 * math.sin(x * 26.0 + 0.8) + x * 34.0)
+            lum = 0.95 + 0.055 * (grain - 0.5) + 0.05 * (fiber - 0.5) + 0.04 * (n - 0.5)
             pix[xx, yy] = (
                 max(0, min(255, int(c[0] * lum))),
                 max(0, min(255, int(c[1] * lum))),
@@ -231,33 +255,69 @@ def base_layer():
 
 def detail_layer():
     lay = Image.new('RGBA', (R, R), (0, 0, 0, 0))
-    # soft broad top-left sheen
+    # 沿薯身走向的顶部受光带
     sheen = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     sd = ImageDraw.Draw(sheen)
-    sd.ellipse([px(-0.27), py(-0.145), px(0.02), py(-0.035)], fill=(255, 222, 196, 52))
-    sheen = sheen.filter(ImageFilter.GaussianBlur(15 * SS))
+    for i in range(18):
+        t = i / 17.0
+        x = -0.36 + t * 0.42
+        rr = radius(x)
+        if rr < 0.05:
+            continue
+        y = spine(x) - 0.42 * rr
+        sd.ellipse([px(x - 0.045), py(y - 0.024), px(x + 0.045), py(y + 0.022)], fill=(255, 216, 196, 44))
+    sheen = sheen.filter(ImageFilter.GaussianBlur(9 * SS))
     lay = Image.alpha_composite(lay, sheen)
     sd = ImageDraw.Draw(lay)
-    sd.ellipse([px(-0.25), py(-0.125), px(-0.07), py(-0.075)], fill=(255, 240, 224, 70))
-    # warm bounce near bottom
+    for i in range(6):
+        t = i / 5.0
+        x = -0.27 + t * 0.20
+        rr = radius(x)
+        if rr < 0.06:
+            continue
+        y = spine(x) - 0.47 * rr
+        sd.ellipse([px(x - 0.034), py(y - 0.013), px(x + 0.036), py(y + 0.012)], fill=(255, 236, 222, 66))
+    # 底部暖色反光
     bounce = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     bd = ImageDraw.Draw(bounce)
-    bd.ellipse([px(-0.14), py(0.075), px(0.24), py(0.15)], fill=(255, 170, 140, 34))
-    bounce = bounce.filter(ImageFilter.GaussianBlur(14 * SS))
+    for i in range(8):
+        t = i / 7.0
+        x = -0.18 + t * 0.42
+        rr = radius(x)
+        if rr < 0.05:
+            continue
+        y = spine(x) + 0.46 * rr
+        bd.ellipse([px(x - 0.05), py(y - 0.022), px(x + 0.05), py(y + 0.02)], fill=(255, 148, 96, 38))
+    bounce = bounce.filter(ImageFilter.GaussianBlur(9 * SS))
     lay = Image.alpha_composite(lay, bounce)
-    # baked dark smudges
-    smudge = Image.new('RGBA', (R, R), (0, 0, 0, 0))
-    sm = ImageDraw.Draw(smudge)
-    random.seed(41)
-    for _ in range(16):
-        x = random.uniform(-0.37, 0.37)
-        r = random.uniform(0.02, 0.05)
-        y = spine(x) + random.uniform(-0.55, 0.55) * radius(x)
-        sm.ellipse([px(x - r), py(y - r * 0.55), px(x + r), py(y + r * 0.55)], fill=(88, 34, 40, 46))
-    smudge = smudge.filter(ImageFilter.GaussianBlur(5 * SS))
-    lay = Image.alpha_composite(lay, smudge)
+
+    # 烤焦糖斑（焦黑/深褐不规则块，沿脊背和边缘分布）
+    char = Image.new('RGBA', (R, R), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(char)
+    random.seed(53)
+    for _ in range(30):
+        x = random.uniform(-LX * 0.88, LX * 0.88)
+        rr = radius(x)
+        if rr < 0.035:
+            continue
+        y = spine(x) + random.uniform(-0.84, 0.84) * rr
+        r = random.uniform(0.014, 0.046)
+        pts = []
+        kn = 7
+        for k in range(kn):
+            a = 2 * math.pi * k / kn + random.uniform(-0.3, 0.3)
+            ex_ = r * random.uniform(0.75, 1.3) * 1.8
+            ey_ = r * random.uniform(0.45, 0.8) * 0.65
+            pts.append((px(x + math.cos(a) * ex_), py(y + math.sin(a) * ey_)))
+        cd.polygon(pts, fill=(36, 14, 18, random.randint(70, 150)))
+    char = char.filter(ImageFilter.GaussianBlur(2.6 * SS))
+    cmask = Image.new('L', (R, R), 0)
+    ImageDraw.Draw(cmask).polygon(silhouette_points(), fill=255)
+    char.putalpha(Image.composite(char.getchannel('A'), Image.new('L', (R, R), 0), cmask))
+    lay = Image.alpha_composite(lay, char)
+
+    # 表皮斑点 / 糖渍小斑
     d = ImageDraw.Draw(lay)
-    # organic speckles / earth spots (irregular polygons instead of dots)
     random.seed(7)
 
     def blob_spot(cx, cy, r, col):
@@ -265,51 +325,124 @@ def detail_layer():
         for k in range(6):
             a = 2 * math.pi * k / 6 + random.uniform(-0.4, 0.4)
             rr = r * random.uniform(0.62, 1.2)
-            pts.append((px(cx + math.cos(a) * rr * random.uniform(1.2, 1.9)), py(cy + math.sin(a) * rr * random.uniform(0.6, 1.0))))
+            pts.append((px(cx + math.cos(a) * rr * random.uniform(1.3, 2.1)), py(cy + math.sin(a) * rr * random.uniform(0.5, 0.85))))
         d.polygon(pts, fill=col)
 
-    for _ in range(86):
-        x = random.uniform(-LX * 0.93, LX * 0.93)
+    for _ in range(78):
+        x = random.uniform(-LX * 0.92, LX * 0.92)
         Rr = radius(x)
         if Rr < 0.03:
             continue
-        y = spine(x) + random.uniform(-0.86, 0.86) * Rr
-        r = random.uniform(0.0025, 0.008) if random.random() < 0.85 else random.uniform(0.011, 0.018)
-        a = int(random.uniform(40, 122))
-        col = random.choice([(84, 38, 36, a), (100, 48, 40, a), (70, 32, 34, a), (120, 64, 46, a)])
+        y = spine(x) + random.uniform(-0.84, 0.84) * Rr
+        r = random.uniform(0.0025, 0.0075) if random.random() < 0.85 else random.uniform(0.010, 0.017)
+        a = int(random.uniform(44, 126))
+        col = random.choice([(52, 20, 28, a), (74, 28, 34, a), (44, 18, 24, a), (112, 52, 44, a)])
         blob_spot(x, y, r, col)
-    # light freckles
-    for _ in range(38):
-        x = random.uniform(-LX * 0.9, LX * 0.9)
+    # 浅色小糠点
+    for _ in range(34):
+        x = random.uniform(-LX * 0.88, LX * 0.88)
         Rr = radius(x)
         if Rr < 0.03:
             continue
         y = spine(x) + random.uniform(-0.8, 0.8) * Rr
-        r = random.uniform(0.002, 0.005)
-        d.ellipse([px(x - r * 1.4), py(y - r * 0.9), px(x + r * 1.4), py(y + r * 0.9)], fill=(248, 205, 170, random.randint(34, 78)))
-    # subtle skin wrinkle fibers
+        r = random.uniform(0.0018, 0.0045)
+        d.ellipse([px(x - r * 1.5), py(y - r * 0.8), px(x + r * 1.5), py(y + r * 0.8)], fill=(250, 202, 168, random.randint(30, 70)))
+    # 纵向烤皮褶皱线
     random.seed(23)
-    for i in range(22):
-        x0 = random.uniform(-0.36, 0.28)
+    for i in range(42):
+        x0 = random.uniform(-LX * 0.92, LX * 0.35)
         Rr = radius(x0)
         if Rr < 0.04:
             continue
-        y0 = spine(x0) + random.uniform(-0.76, 0.76) * Rr
-        ln = random.uniform(0.05, 0.16)
+        v0 = random.uniform(-0.82, 0.82)
+        ln = random.uniform(0.06, 0.20)
         pts = []
-        for k in range(10):
-            tt = k / 9.0
+        for k in range(12):
+            tt = k / 11.0
             xx = x0 + ln * tt
             if abs(xx) >= LX:
                 break
-            yy = y0 + 0.010 * math.sin(tt * 5 + i * 1.7) + (spine(xx) - spine(x0)) * 0.9
+            rr2 = radius(xx)
+            yy = spine(xx) + v0 * rr2 + 0.004 * math.sin(tt * 6 + i * 1.7)
             pts.append((px(xx), py(yy)))
         if len(pts) > 1:
-            col = (90, 38, 38, random.randint(26, 58)) if i % 3 else (255, 214, 188, random.randint(22, 44))
+            col = (42, 16, 24, random.randint(40, 92)) if i % 3 else (255, 190, 150, random.randint(24, 52))
             d.line(pts, fill=col, width=random.choice([1, 1, 2]))
-    # tiny baked sheen glints
-    for x, y, rx_, ry_, a in [(-0.16, -0.095, 0.045, 0.011, 110), (-0.24, -0.075, 0.03, 0.008, 80), (0.12, -0.10, 0.02, 0.006, 70)]:
-        d.ellipse([px(x - rx_), py(y - ry_), px(x + rx_), py(y + ry_)], fill=(255, 236, 214, a))
+
+    # 烤裂口露出的薯肉 + 流蜜
+    def split_poly(margin=0.0):
+        top, bot = [], []
+        steps = 90
+        for k in range(steps + 1):
+            t = k / steps
+            x = SPLIT_X0 + (SPLIT_X1 - SPLIT_X0) * t
+            hw = split_half(x) + margin
+            yc = split_center(x)
+            top.append((px(x), py(yc - hw)))
+            bot.append((px(x), py(yc + hw)))
+        return top + bot[::-1]
+
+    # 外翻的焦边
+    d.polygon(split_poly(0.013), fill=(48, 18, 24, 255))
+    d.polygon(split_poly(0.007), fill=(142, 58, 52, 255))
+    d.polygon(split_poly(0.0), fill=(255, 178, 62, 255))
+    fmask = Image.new('L', (R, R), 0)
+    ImageDraw.Draw(fmask).polygon(split_poly(0.0), fill=255)
+    flesh = Image.new('RGBA', (R, R), (0, 0, 0, 0))
+    fp = flesh.load()
+    fm = fmask.load()
+    for yy in range(max(0, int(py(-0.20))), min(R, int(py(0.24)))):
+        for xx in range(max(0, int(px(-0.28))), min(R, int(px(0.34)))):
+            if fm[xx, yy] < 128:
+                continue
+            x = (xx + 0.5) / R - 0.5
+            y = (yy + 0.5) / R - 0.5
+            hw = max(split_half(x), 1e-4)
+            v = (y - split_center(x)) / hw
+            side = 1.0 - 0.50 * (abs(v) ** 1.6)
+            col = mix((255, 228, 138), (252, 176, 58), clamp(abs(v) ** 0.8))
+            col = mix(col, (228, 122, 26), smoothstep(0.78, 1.0, abs(v)))
+            col = mix(col, (255, 246, 186), 0.26 * side)
+            st = 0.5 + 0.5 * math.sin(x * 190.0 + 3.0 * math.sin(v * 2.5) + 1.3)
+            col = mix(col, (255, 250, 214), 0.20 * st * side)
+            fp[xx, yy] = (int(col[0]), int(col[1]), int(col[2]), 255)
+    lay = Image.alpha_composite(lay, flesh)
+    d = ImageDraw.Draw(lay)
+    # 薯肉上的糖油高光
+    for x, v, rw, rh, al in [(-0.06, -0.12, 0.060, 0.0055, 205), (0.05, 0.14, 0.050, 0.005, 185), (0.16, -0.1, 0.032, 0.004, 175), (-0.15, 0.1, 0.034, 0.004, 160)]:
+        hw = max(split_half(x), 0.008)
+        y = split_center(x) + v * hw
+        d.ellipse([px(x - rw), py(y - rh), px(x + rw), py(y + rh)], fill=(255, 250, 222, al))
+    # 裂口边缘往外溢的流蜜
+    for x, dy_, rw, rh in [(0.02, 0.010, 0.020, 0.009), (0.15, 0.008, 0.013, 0.006)]:
+        y = split_center(x) + split_half(x) + dy_
+        d.ellipse([px(x - rw), py(y - rh), px(x + rw), py(y + rh * 2.4)], fill=(180, 86, 20, 240))
+        d.ellipse([px(x - rw * 0.8), py(y - rh * 0.6), px(x + rw * 0.5), py(y + rh * 0.95)], fill=(255, 166, 50, 246))
+        d.ellipse([px(x - rw * 0.5), py(y - rh * 0.35), px(x + rw * 0.08), py(y + rh * 0.32)], fill=(255, 238, 172, 238))
+
+    # 薯皮上渗出的油亮糖珠
+    syrup = Image.new('RGBA', (R, R), (0, 0, 0, 0))
+    yd = ImageDraw.Draw(syrup)
+    for x, v, rw, rh in [(-0.27, 0.26, 0.028, 0.015), (-0.13, -0.44, 0.016, 0.009), (0.25, 0.22, 0.024, 0.013), (0.33, -0.28, 0.013, 0.007)]:
+        rr = radius(x)
+        if rr < 0.045:
+            continue
+        y = spine(x) + v * rr
+        yd.ellipse([px(x - rw), py(y - rh), px(x + rw), py(y + rh)], fill=(172, 80, 20, 236))
+        yd.ellipse([px(x - rw * 0.86), py(y - rh * 0.82), px(x + rw * 0.86), py(y + rh * 0.78)], fill=(238, 150, 46, 255))
+        yd.ellipse([px(x - rw * 0.52), py(y - rh * 0.60), px(x + rw * 0.28), py(y - rh * 0.06)], fill=(255, 216, 120, 236))
+        yd.ellipse([px(x - rw * 0.30), py(y - rh * 0.50), px(x + rw * 0.04), py(y - rh * 0.22)], fill=(255, 250, 226, 240))
+        # 往下淌的糖油滴
+        yd.ellipse([px(x + rw * 0.18), py(y + rh * 0.2), px(x + rw * 0.55), py(y + rh * 2.0)], fill=(226, 132, 36, 240))
+        yd.ellipse([px(x + rw * 0.27), py(y + rh * 0.4), px(x + rw * 0.44), py(y + rh * 1.55)], fill=(255, 194, 90, 240))
+    syrup = syrup.filter(ImageFilter.GaussianBlur(0.5 * SS))
+    lay = Image.alpha_composite(lay, syrup)
+    # 顶部小油光
+    d = ImageDraw.Draw(lay)
+    for x, v, rx_, ry_, a in [(-0.20, -0.46, 0.038, 0.009, 120), (-0.31, -0.34, 0.026, 0.007, 90), (0.10, -0.50, 0.020, 0.006, 80)]:
+        rr = radius(x)
+        y = spine(x) + v * rr
+        d.ellipse([px(x - rx_), py(y - ry_), px(x + rx_), py(y + ry_)], fill=(255, 236, 216, a))
     return lay.filter(ImageFilter.GaussianBlur(0.35 * SS))
 
 
@@ -318,8 +451,8 @@ def draw_burst(skin0, mask):
     img = skin0.copy()
     lay = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
-    cx, cy = 0.012, -0.004
-    rx, ry = 0.190, 0.092
+    cx, cy = BCX, BCY
+    rx, ry = 0.205, 0.100
 
     def blob(scale, wob_scale=1.0, steps=140, dx=0.0, dy=0.0):
         pts = []
@@ -339,16 +472,16 @@ def draw_burst(skin0, mask):
     # warm heat glow around the opening
     glow = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    gd.polygon(blob(1.38, 0.8), fill=(255, 196, 96, 62))
+    gd.polygon(blob(1.38, 0.8), fill=(255, 190, 90, 76))
     glow = glow.filter(ImageFilter.GaussianBlur(10 * SS))
     img = Image.alpha_composite(img, glow)
     lay = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
 
     # dark maroon peeled skin rim
-    d.polygon(blob(1.16, 1.0, dx=0.002, dy=0.004), fill=(92, 36, 38, 255))
-    d.polygon(blob(1.09, 1.0, dx=0.001, dy=0.002), fill=(154, 68, 66, 255))
-    d.polygon(blob(1.03, 1.0), fill=(232, 150, 120, 255))
+    d.polygon(blob(1.16, 1.0, dx=0.002, dy=0.004), fill=(52, 20, 28, 255))
+    d.polygon(blob(1.09, 1.0, dx=0.001, dy=0.002), fill=(142, 58, 52, 255))
+    d.polygon(blob(1.03, 1.0), fill=(238, 160, 118, 255))
     img = Image.alpha_composite(img, lay)
 
     # flesh interior painted with radial gradient + fibers
@@ -361,10 +494,10 @@ def draw_burst(skin0, mask):
     x1 = min(R, int(px(cx + rx * 1.35)) + 1)
     y0 = max(0, int(py(cy - ry * 1.35)))
     y1 = min(R, int(py(cy + ry * 1.35)) + 1)
-    c_bright = (255, 224, 126)
-    c_mid = (255, 178, 62)
-    c_deep = (236, 133, 26)
-    c_rim = (204, 104, 22)
+    c_bright = (255, 234, 144)
+    c_mid = (255, 186, 62)
+    c_deep = (238, 132, 22)
+    c_rim = (196, 92, 16)
     for yy in range(y0, y1):
         y = (yy + 0.5) / R - 0.5
         for xx in range(x0, x1):
@@ -417,6 +550,49 @@ def draw_burst(skin0, mask):
     clipped = Image.composite(ov_alpha, Image.new('L', (R, R), 0), flesh_mask)
     over.putalpha(clipped)
     img = Image.alpha_composite(img, over)
+
+    # 流心：开口里涌出的蜜糖与沿薯身淌下的糖滴
+    pool = Image.new('RGBA', (R, R), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(pool)
+    pd.ellipse([px(cx - rx * 0.62), py(cy + ry * 0.02), px(cx + rx * 0.30), py(cy + ry * 0.62)], fill=(255, 178, 62, 150))
+    pd.ellipse([px(cx - rx * 0.44), py(cy + ry * 0.10), px(cx + rx * 0.08), py(cy + ry * 0.50)], fill=(255, 214, 110, 170))
+    pd.ellipse([px(cx - rx * 0.30), py(cy + ry * 0.16), px(cx - rx * 0.04), py(cy + ry * 0.32)], fill=(255, 248, 210, 200))
+    pool = pool.filter(ImageFilter.GaussianBlur(3.0 * SS))
+    pm_alpha = Image.composite(pool.getchannel('A'), Image.new('L', (R, R), 0), flesh_mask)
+    pool.putalpha(pm_alpha)
+    img = Image.alpha_composite(img, pool)
+    drip = Image.new('RGBA', (R, R), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(drip)
+
+    def teardrop(x0, y0, ln, wr):
+        pts = []
+        for k in range(11):
+            t = k / 10.0
+            wcur = wr * (1.0 - 0.70 * t)
+            pts.append((px(x0 - wcur), py(y0 + ln * t * 0.70)))
+        bx, by = x0, y0 + ln * 0.82
+        for k in range(13):
+            a = math.pi * k / 12.0
+            pts.append((px(bx - math.cos(a) * wr * 0.56), py(by + math.sin(a) * wr * 0.80)))
+        for k in range(10, -1, -1):
+            t = k / 10.0
+            wcur = wr * (1.0 - 0.70 * t)
+            pts.append((px(x0 + wcur), py(y0 + ln * t * 0.70)))
+        return pts
+
+    for x0, y0, ln, wr in [
+        (cx + 0.012, cy + ry * 0.94, 0.095, 0.021),
+        (cx + 0.086, cy + ry * 0.78, 0.066, 0.014),
+        (cx - 0.072, cy + ry * 0.80, 0.050, 0.011),
+    ]:
+        dd.polygon(teardrop(x0, y0, ln, wr), fill=(176, 82, 20, 238))
+        dd.polygon(teardrop(x0 - 0.0015, y0, ln * 0.95, wr * 0.82), fill=(244, 158, 46, 250))
+        dd.polygon(teardrop(x0 - 0.003, y0, ln * 0.62, wr * 0.45), fill=(255, 206, 106, 240))
+        bx, by = x0, y0 + ln * 0.82
+        dd.ellipse([px(bx - wr * 0.34), py(by - wr * 0.38), px(bx + wr * 0.02), py(by - wr * 0.08)], fill=(255, 246, 204, 236))
+    drip = drip.filter(ImageFilter.GaussianBlur(0.7 * SS))
+    drip.putalpha(Image.composite(drip.getchannel('A'), Image.new('L', (R, R), 0), mask))
+    img = Image.alpha_composite(img, drip)
 
     # skin flaps / cracks reaching out from the rim
     flaps = Image.new('RGBA', (R, R), (0, 0, 0, 0))

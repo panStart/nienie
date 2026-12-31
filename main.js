@@ -60,12 +60,12 @@ function placeholder(toy) {
   paperKey = null
   ui.begin(toys[firstItem].color)
   const L = ui.playLayout()
-  ui.header({ soundOn: true, vibOn: true }, L.topY + 26)
+  ui.header({ soundOn: true, vibOn: true }, L.topY + 40)
   if (!failed && view.images.first && (!toy || toy.item === firstItem)) {
     // 与真实袋框同尺寸同位置，避免占位帧切到真实渲染时跳动
     const size = L.bagSize
     ui.c.drawImage(view.images.first, 160 - size / 2, L.cy - size / 2, size, size)
-    ui.bagToggle(L.topY + 54, true)
+    ui.bagToggle(L.toggleY, true)
     ui.nav({ items: regular, current: firstItem, y: L.navY, resetId: 'again' })
     ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY, { hand: true })
   } else if (toy) {
@@ -142,7 +142,7 @@ function invalidate(immediate = false) {
 function schedule() {
   if (!paused && !disposed && !lost && frame === null) frame = requestAnimationFrame(tick)
 }
-let drawnShadow, drawnBars, drawnGrade, paperKey, warmJob, warmed
+let drawnShadow, drawnBars, drawnGrade, paperKey, warmJob, warmed, logoStarted = false
 function prepareToy(toy) {
   if (!toy || toy.wear.cells || warmed === toy.wear || toy.hand || warmJob != null) return
   warmJob = setTimeout(() => {
@@ -160,6 +160,11 @@ function tick() {
     dt = last ? Math.max(0.001, Math.min(0.05, (t - last) / 1000)) : 0.016
   last = t
   if (!assets || !active || pendingNext || failed) return placeholder(active?.toy)
+  // 真实素材首帧出现时启动 logo 开场裂壳动画
+  if (!logoStarted) {
+    logoStarted = true
+    ui.startLogo?.()
+  }
   const slide = active.slide
   if (slide?.step(t)) {
     dirty = true
@@ -197,7 +202,10 @@ function tick() {
   if (toy && (t - toy.wear.secret?.t < 2400 || t - toy.wear.breach?.t < 1560)) dirty = true
   if (before !== toy?.stage || speech !== toy?.caption || pocket !== toy?.encounter?.signal)
     invalidate(true)
-  if (dirty && (listMoved || active.scrolling || t - paintAt >= 80)) {
+  // logo 开场裂壳动画期间逐帧重绘纸面（约 30fps 上限）
+  const logoAnim = ui.logoAnimating?.() ?? false
+  if (logoAnim) dirty = true
+  if (dirty && (listMoved || active.scrolling || (logoAnim ? t - paintAt >= 26 : t - paintAt >= 80))) {
     const k = active.paperState?.()
     if (!k || k !== paperKey) {
       active.draw()
@@ -221,7 +229,7 @@ function tick() {
   if (!slide?.busy) prepareToy(toy)
   if (active.canPrime && !slide.busy) slide.prepare()
   cache.trim([toy?.item, game.current.item, slide?.incoming?.item])
-  if (moving || dirty || active.deskActive || slide?.animating) schedule()
+  if (moving || dirty || active.deskActive || slide?.animating || ui.logoAnimating?.()) schedule()
   else last = 0
 }
 // Start only after presenting the first interactive frame. A transient failure

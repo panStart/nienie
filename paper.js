@@ -323,10 +323,17 @@ export function makePaper(view) {
     g.globalAlpha = 1
     const bg = backgroundImage()
     if (bg) {
-      // 使用樱花粉格子背景图：铺满整个画布（装饰元素已画在图里）
+      // 使用樱花粉格子背景图：等比 cover 铺满画布，多余部分居中裁掉，避免非等比拉伸变形
       g.imageSmoothingEnabled = true
       g.imageSmoothingQuality = 'high'
-      g.drawImage(bg, 0, 0, paper.width, paper.height)
+      const W = paper.width,
+        H = paper.height,
+        iw = bg.naturalWidth,
+        ih = bg.naturalHeight,
+        s = Math.max(W / iw, H / ih),
+        sw = W / s,
+        sh = H / s
+      g.drawImage(bg, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H)
       return
     }
     // 图片未就绪时的兜底：按原样式程序化绘制格子桌布与中央柔光
@@ -385,130 +392,375 @@ export function makePaper(view) {
       botY = safeBottom,
       navY = botY - 16 - 40,
       hintY = navY - 26,
-      areaTop = topY + 78,
+      areaTop = topY + 94,
       areaBottom = hintY - 52,
-      bagSize = Math.max(140, Math.min(301, areaBottom - areaTop)),
-      cy = (areaTop + areaBottom) / 2
-    return { topY, botY, navY, hintY, areaTop, areaBottom, bagSize, cy }
+      // 袋框各款统一：约占屏宽 78%（320 * bagFrac），比之前 301 收紧一圈，袋内不再空荡
+      bagSize = Math.max(140, Math.min(250, areaBottom - areaTop)),
+      cy = (areaTop + areaBottom) / 2,
+      // 装袋开关：放在中间模型正下方居中（袋体旋转 6° 后最低角约为半对角线 1.1 倍）
+      toggleY = Math.min(areaBottom - 28, cy + (bagSize / 2) * 1.1 + 8)
+    return { topY, botY, navY, hintY, areaTop, areaBottom, bagSize, cy, toggleY }
   }
 
-  // ---------- 品牌与页眉（对齐参考项目：粉色团子 + 双色贴纸字） ----------
+  // ---------- 品牌与页眉（「咔滋捏捏」裂壳团子：立体果冻麻薯 + 裂开的脆糖壳 + 有层次的双色贴纸字） ----------
+  // 开场动画：先完好闭合，停顿片刻后脆壳慢慢裂开、流蜜涌出；结束后保持最终裂开状态
+  let logoAt = 0
+  const LOGO_HOLD = 380,
+    LOGO_DUR = 1350,
+    LOGO_TAIL = 120
+  function logoProgress() {
+    if (!logoAt) return 0
+    const p = (performance.now() - logoAt - LOGO_HOLD) / LOGO_DUR
+    return Math.max(0, Math.min(1, p))
+  }
+  function logoAnimating() {
+    return logoAt > 0 && performance.now() - logoAt < LOGO_HOLD + LOGO_DUR + LOGO_TAIL
+  }
+  function startLogo(now = performance.now()) {
+    logoAt = now
+  }
   function drawLogo(x, cy) {
+    const p = logoProgress()
     c.save()
     c.translate(x, cy)
-    c.rotate(-0.075)
-    // 粉色团子图标
+    c.rotate(-0.06)
+    // 裂壳团子图标（立体版：贴纸厚边 + 投影 + 果冻渐变与高光）
     c.save()
-    c.translate(14, 1.5)
-    c.rotate(-0.1)
-    c.fillStyle = 'rgba(165,70,105,0.24)'
+    c.translate(15, 1)
+    c.rotate(-0.06)
+    c.scale(1.07, 1.07)
+    // 落影
+    c.save()
+    c.fillStyle = 'rgba(150,55,95,0.28)'
     c.beginPath()
-    c.ellipse(0, 10.4, 10.5, 3.2, 0, 0, 6.284)
+    c.ellipse(0.6, 13.6, 12.2, 3.2, 0, 0, 6.284)
     c.fill()
-    // 白色贴纸外描边
+    c.restore()
+    // 白色贴纸外描边（带粉色厚底边）
+    c.save()
+    c.translate(0.8, 1.8)
+    c.fillStyle = '#efc9d6'
     c.beginPath()
-    c.ellipse(0, 0, 13.2, 12.4, 0, 0, 6.284)
+    c.ellipse(0, 1.0, 13.9, 12.8, 0, 0, 6.284)
+    c.fill()
+    c.beginPath()
+    c.ellipse(0, -4.0, 13.0, 9.6, 0, 0, 6.284)
+    c.fill()
+    c.restore()
+    c.beginPath()
+    c.ellipse(0, 1.0, 13.9, 12.8, 0, 0, 6.284)
     c.fillStyle = '#fff8fa'
     c.fill()
-    // 团子身体
-    const bg = c.createLinearGradient(0, -11, 0, 11)
-    bg.addColorStop(0, '#ffb9c4')
-    bg.addColorStop(0.5, '#ff8b9d')
-    bg.addColorStop(1, '#ff607e')
     c.beginPath()
-    c.ellipse(0, 0.5, 10.8, 10, 0, 0, 6.284)
+    c.ellipse(0, -4.0, 13.0, 9.6, 0, 0, 6.284)
+    c.fillStyle = '#fff8fa'
+    c.fill()
+    // 麻薯身体：底部厚度 + 径向果冻渐变
+    c.beginPath()
+    c.ellipse(0.5, 3.4, 11.8, 10.7, 0, 0, 6.284)
+    c.fillStyle = '#cc466b'
+    c.fill()
+    const bg = c.createRadialGradient(-4.4, -0.6, 1.2, 0, 1.6, 13.6)
+    bg.addColorStop(0, '#ffd9e0')
+    bg.addColorStop(0.45, '#ff92a6')
+    bg.addColorStop(1, '#ef4f77')
+    c.beginPath()
+    c.ellipse(0, 1.6, 11.7, 10.7, 0, 0, 6.284)
     c.fillStyle = bg
     c.fill()
     c.strokeStyle = '#8a3f55'
-    c.lineWidth = 1.35
+    c.lineWidth = 1.3
     c.stroke()
-    // 顶部高光
+    // 底部内缘暗面
     c.beginPath()
-    c.ellipse(-3.8, -4.4, 3.6, 1.8, -0.5, 0, 6.284)
-    c.fillStyle = 'rgba(255,255,255,0.6)'
+    c.arc(0, 1.6, 10.3, Math.PI * 0.2, Math.PI * 0.8)
+    c.strokeStyle = 'rgba(196,44,86,0.35)'
+    c.lineWidth = 1.9
+    c.lineCap = 'round'
+    c.stroke()
+    // 左侧果冻高光与光点
+    c.beginPath()
+    c.ellipse(-6.6, 1.0, 2.0, 3.6, 0.25, 0, 6.284)
+    c.fillStyle = 'rgba(255,255,255,0.52)'
     c.fill()
+    disk(-7.7, 3.8, 0.85, 'rgba(255,255,255,0.68)')
     // 表情
-    disk(-3.7, 0.8, 1.3, '#5c2a3d')
-    disk(3.7, 0.8, 1.3, '#5c2a3d')
+    disk(-3.6, 2.8, 1.25, '#5c2a3d')
+    disk(3.6, 2.8, 1.25, '#5c2a3d')
+    disk(-4.0, 2.4, 0.38, 'rgba(255,255,255,0.88)')
+    disk(3.2, 2.4, 0.38, 'rgba(255,255,255,0.88)')
     c.beginPath()
-    c.arc(0, 1.7, 2.5, 0.3, Math.PI - 0.3)
+    c.arc(0, 3.6, 2.2, 0.28 * Math.PI, 0.72 * Math.PI)
     c.strokeStyle = '#5c2a3d'
     c.lineWidth = 1.25
     c.lineCap = 'round'
     c.stroke()
-    disk(-6.6, 3.4, 1.5, 'rgba(255,170,175,0.75)')
-    disk(6.6, 3.4, 1.5, 'rgba(255,170,175,0.75)')
-    // 顶部小蒸汽/嫩芽
-    c.strokeStyle = '#e0678a'
-    c.lineWidth = 1.8
-    c.lineCap = 'round'
-    c.beginPath()
-    c.moveTo(-4.8, -11.2)
-    c.quadraticCurveTo(-5.6, -13.8, -3.8, -14.6)
-    c.stroke()
-    c.beginPath()
-    c.moveTo(1.2, -11.4)
-    c.quadraticCurveTo(0.6, -13.8, 2.4, -14.8)
-    c.stroke()
+    disk(-6.4, 4.6, 1.35, 'rgba(255,150,170,0.85)')
+    disk(6.4, 4.6, 1.35, 'rgba(255,150,170,0.85)')
+    // 动画分段：轻微停顿 -> 出现裂纹 -> 脆壳向两侧慢慢裂开、流蜜涌出 -> 碎粒弹出
+    const ss = (a, b, x) => {
+        const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+      },
+      open = ss(0.08, 0.94, p),
+      crack = ss(0.01, 0.2, p) * (1 - ss(0.28, 0.6, p)),
+      honeyA = ss(0.05, 0.28, p),
+      crumbP = ss(0.5, 0.98, p),
+      glint = Math.sin(Math.PI * ss(0.1, 0.78, p))
+    // 裂口里的流蜜夹心（随裂开逐渐涌出）
+    if (honeyA > 0.01) {
+      c.save()
+      c.translate(0, -6.6)
+      c.scale(0.34 + 0.66 * open, 0.58 + 0.42 * open)
+      c.translate(0, 6.6)
+      c.globalAlpha = honeyA
+      const honey = c.createRadialGradient(-0.4, -8.2, 0.5, 0, -6.6, 7.4)
+      honey.addColorStop(0, '#fff6c2')
+      honey.addColorStop(0.5, '#ffd166')
+      honey.addColorStop(1, '#ffad3d')
+      c.beginPath()
+      c.moveTo(-2.6, -12.6)
+      c.lineTo(-1.0, -10.2)
+      c.lineTo(-3.6, -8.6)
+      c.lineTo(-1.4, -6.4)
+      c.lineTo(-2.6, -3.8)
+      c.lineTo(-0.8, -1.6)
+      c.lineTo(1.0, -3.2)
+      c.lineTo(0.4, -5.8)
+      c.lineTo(3.2, -7.4)
+      c.lineTo(1.2, -9.8)
+      c.lineTo(2.8, -12.8)
+      c.closePath()
+      c.fillStyle = honey
+      c.fill()
+      c.strokeStyle = '#d98a2e'
+      c.lineWidth = 0.95
+      c.lineJoin = 'round'
+      c.stroke()
+      // 流蜜高光与小蜜滴（蜜滴随裂开鼓起）
+      c.beginPath()
+      c.ellipse(-0.6, -9.4, 1.2, 2.1, -0.2, 0, 6.284)
+      c.fillStyle = 'rgba(255,255,255,0.7)'
+      c.fill()
+      const dp = 0.25 + 0.75 * open
+      disk(0.1, -2.3, 1.15 * dp, '#ffd166')
+      disk(-0.2, -2.65, 0.38 * dp, 'rgba(255,255,255,0.85)')
+      c.restore()
+    }
+    // 脆糖壳左右两片：闭合时沿中心锯齿缝拼合，裂开时内缘向两侧滑开
+    const seam = [
+        [0.3, -12.2],
+        [-0.7, -9.8],
+        [0.8, -8.4],
+        [-0.7, -6.2],
+        [0.6, -4.4],
+        [-0.4, -2.2],
+        [0, -1.5],
+      ],
+      leftOpen = [
+        [-2.2, -12.0],
+        [-3.6, -9.6],
+        [-1.6, -8.4],
+        [-3.2, -6.0],
+        [-1.4, -4.4],
+        [-2.4, -2.0],
+        [-6.0, -1.4],
+      ],
+      rightOpen = leftOpen.map(([ix, iy]) => [-ix, iy])
+    const shellInner = (dir) => {
+      const fin = dir > 0 ? rightOpen : leftOpen
+      // 闭合时给两半留 0.3 的重叠量避免拼缝漏底色，随裂开消失
+      const overlap = (1 - open) * 0.3 * -dir
+      return seam.map((pt, i) => [
+        pt[0] + (fin[i][0] - pt[0]) * open + overlap,
+        pt[1] + (fin[i][1] - pt[1]) * open,
+      ])
+    }
+    // 只填充整片轮廓；外轮廓单独描边，内缘锯齿在闭合时不描边，保证“没裂开”时是一整块脆壳
+    const shellPath = (dir, inner = shellInner(dir)) => {
+      c.beginPath()
+      c.moveTo(dir * 11.2, -2.2)
+      c.quadraticCurveTo(dir * 11.8, -10.2, dir * 4.8, -12.6)
+      c.quadraticCurveTo(dir * 2.8, -13.2, inner[0][0], inner[0][1])
+      for (let i = 1; i < inner.length; i++) c.lineTo(inner[i][0], inner[i][1])
+      c.closePath()
+    }
+    c.save()
+    c.translate(0.4, 1.9)
+    c.fillStyle = '#c56f3e'
+    shellPath(1)
+    c.fill()
+    shellPath(-1)
+    c.fill()
     c.restore()
-    // 黄色小星
-    spark(27.5, -13.2, 5, '#ff9fb8', 0.25)
-    spark(29.8, -13.8, 2.4, '#fff4f7', 0.25)
-    // 双色贴纸字
-    const size = 27
-    c.font = '900 ' + size + 'px ' + font
+    const shellFill = (dir) => {
+      const inner = shellInner(dir)
+      const g = c.createLinearGradient(0, -13.2, 0, -1.2)
+      g.addColorStop(0, '#fff4d6')
+      g.addColorStop(0.5, '#ffd58f')
+      g.addColorStop(1, '#ee9f50')
+      shellPath(dir, inner)
+      c.fillStyle = g
+      c.fill()
+      // 外轮廓（顶部圆弧 + 底边）
+      c.save()
+      c.strokeStyle = '#a4583a'
+      c.lineWidth = 1.15
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      c.beginPath()
+      c.moveTo(dir * 11.2, -2.2)
+      c.quadraticCurveTo(dir * 11.8, -10.2, dir * 4.8, -12.6)
+      c.quadraticCurveTo(dir * 2.8, -13.2, inner[0][0], inner[0][1])
+      c.moveTo(inner[inner.length - 1][0], inner[inner.length - 1][1])
+      c.lineTo(dir * 11.2, -2.2)
+      c.stroke()
+      // 裂开后内缘锯齿也随之描边
+      if (open > 0.02) {
+        c.beginPath()
+        c.moveTo(inner[0][0], inner[0][1])
+        for (let i = 1; i < inner.length; i++) c.lineTo(inner[i][0], inner[i][1])
+        c.stroke()
+      }
+      c.restore()
+    }
+    shellFill(1)
+    shellFill(-1)
+    // 脆壳高光、暗边与裂纹细节
+    c.beginPath()
+    c.ellipse(-7.0, -8.6, 2.4, 1.2, -0.55, 0, 6.284)
+    c.fillStyle = 'rgba(255,255,255,0.62)'
+    c.fill()
+    c.beginPath()
+    c.ellipse(6.7, -9.2, 1.6, 0.85, 0.5, 0, 6.284)
+    c.fillStyle = 'rgba(255,255,255,0.5)'
+    c.fill()
+    line(-8.6, -4.8, -6.6, -6.2, '#c77a4a', 0.8)
+    line(8.4, -5.2, 6.4, -6.6, '#c77a4a', 0.8)
+    // 早期阶段：沿着锯齿缝浮现的裂纹线
+    if (crack > 0.02) {
+      c.save()
+      c.globalAlpha = crack
+      c.beginPath()
+      c.moveTo(seam[0][0], seam[0][1])
+      for (let i = 1; i < seam.length; i++) c.lineTo(seam[i][0], seam[i][1])
+      c.strokeStyle = '#8a3f28'
+      c.lineWidth = 1.1
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      c.stroke()
+      c.beginPath()
+      c.moveTo(seam[2][0], seam[2][1])
+      c.lineTo(seam[2][0] + 2.0, seam[2][1] - 0.9)
+      c.moveTo(seam[4][0], seam[4][1])
+      c.lineTo(seam[4][0] - 2.0, seam[4][1] + 0.8)
+      c.lineWidth = 0.85
+      c.stroke()
+      c.restore()
+    }
+    // 裂开瞬间的亮闪
+    if (glint > 0.02)
+      spark(0.8, -11.0, 1.0 + 3.0 * glint, 'rgba(255,247,214,' + (0.9 * glint).toFixed(3) + ')', 0.25)
+    // 脆壳碎粒：裂开后期从缝口弹出到最终位置
+    if (crumbP > 0.02) {
+      const crumbs = [
+        [-4.6, -14.2, 0.95, 0.6, -0.8, -12.6],
+        [5.0, -14.0, 0.85, 0.52, 1.2, -12.8],
+      ]
+      const pr = 0.3 + 0.7 * crumbP
+      for (const [x1, y1, rw, , x0, y0] of crumbs)
+        disk(x0 + (x1 - x0) * crumbP, y0 + (y1 - y0) * crumbP, rw * pr, '#fff8fa')
+      for (const [x1, y1, , rc, x0, y0] of crumbs)
+        disk(x0 + (x1 - x0) * crumbP, y0 + (y1 - y0) * crumbP, rc * pr, '#ffcf8a')
+    }
+    c.restore()
+    // 小星闪光（蜜色）
+    spark(31, -13.4, 5.2, '#ffb347', 0.25)
+    spark(33.4, -14.0, 2.5, '#fff4f7', 0.25)
+    // 双色贴纸字：大字「咔滋」+ 略小错落的「捏捏」，带立体挤出边
+    const parts = [
+      { t: '咔滋', style: 0, size: 29.5, dy: -1.4, rot: -0.03 },
+      { t: '捏捏', style: 1, size: 24.5, dy: 3.0, rot: 0.035 },
+    ]
     c.textAlign = 'left'
     c.textBaseline = 'middle'
     c.lineJoin = 'round'
-    const parts = [
-      ['脆皮', 0],
-      ['捏捏', 1],
-    ]
-    const widths = parts.map(([t]) => c.measureText(t).width)
-    const gap = 1.2
-    const tx = 30
-    const drawParts = (fn) => {
-      let px = tx
+    const tx = 33,
+      gap = 1.6
+    const widths = parts.map((p) => {
+      c.font = '900 ' + p.size + 'px ' + font
+      return c.measureText(p.t).width
+    })
+    const xs = []
+    let cur = tx
+    parts.forEach((p, i) => {
+      xs.push(cur)
+      cur += widths[i] + gap
+    })
+    const each = (fn) =>
       parts.forEach((p, i) => {
-        fn(p[0], px, i)
-        px += widths[i] + gap
+        c.save()
+        c.font = '900 ' + p.size + 'px ' + font
+        c.translate(xs[i], p.dy)
+        c.rotate(p.rot)
+        fn(p, i)
+        c.restore()
       })
-    }
     // 投影
     c.save()
-    c.translate(0, 2.8)
+    c.translate(0.4, 3.4)
     c.lineWidth = 6
-    c.strokeStyle = 'rgba(150,60,95,0.36)'
-    c.fillStyle = 'rgba(150,60,95,0.36)'
-    drawParts((t, px) => {
-      c.strokeText(t, px, 0)
-      c.fillText(t, px, 0)
+    c.strokeStyle = 'rgba(140,50,88,0.32)'
+    c.fillStyle = 'rgba(140,50,88,0.32)'
+    each((p) => {
+      c.strokeText(p.t, 0, 0)
+      c.fillText(p.t, 0, 0)
     })
     c.restore()
-    // 奶油贴纸描边
+    // 白色贴纸底边（略厚的粉色下层 + 白色上层）
+    c.lineWidth = 7
+    c.strokeStyle = '#efc9d6'
+    each((p) => {
+      c.translate(0, 1.4)
+      c.strokeText(p.t, 0, 0)
+    })
     c.lineWidth = 6
     c.strokeStyle = '#fff8fa'
-    drawParts((t, px) => c.strokeText(t, px, 0))
-    // 填色：脆皮深棕 / 捏捏粉红
-    drawParts((t, px, i) => {
-      if (i === 0) {
-        c.fillStyle = '#6b3548'
-        c.fillText(t, px, 0)
+    each((p) => c.strokeText(p.t, 0, 0))
+    // 立体挤出层（向下错开的深色字边）
+    each((p) => {
+      const dark = p.style === 0 ? '#48202f' : '#c2405d'
+      c.fillStyle = dark
+      c.strokeStyle = dark
+      c.lineWidth = 1.1
+      c.translate(0, 1.9)
+      c.strokeText(p.t, 0, 0)
+      c.fillText(p.t, 0, 0)
+    })
+    // 正面渐变
+    each((p) => {
+      const g = c.createLinearGradient(0, -p.size * 0.5, 0, p.size * 0.5)
+      if (p.style === 0) {
+        g.addColorStop(0, '#82465c')
+        g.addColorStop(0.55, '#6b3548')
+        g.addColorStop(1, '#542639')
       } else {
-        const tg = c.createLinearGradient(0, -size * 0.5, 0, size * 0.5)
-        tg.addColorStop(0, '#ff9dab')
-        tg.addColorStop(1, '#f06882')
-        c.fillStyle = tg
-        c.fillText(t, px, 0)
+        g.addColorStop(0, '#ffb6c3')
+        g.addColorStop(0.55, '#ff8ba2')
+        g.addColorStop(1, '#ef5e7d')
       }
+      c.fillStyle = g
+      c.fillText(p.t, 0, 0)
     })
     c.restore()
   }
 
-  function iconSound(x, y, col) {
+  function iconSound(x, y, col, on = true) {
     c.save()
-    c.translate(x - 1.2, y)
-    c.scale(1.04, 1.04)
+    c.translate(x, y)
+    // 与震动图标统一视觉体量：略缩小，并按“含声波/仅喇叭”分别做水平光学居中
+    c.scale(0.84, 0.84)
+    c.translate(on ? 1.4 : 3.75, 0)
     c.fillStyle = col
     c.strokeStyle = col
     c.lineWidth = 1.7
@@ -530,17 +782,19 @@ export function makePaper(view) {
     c.closePath()
     c.fill()
     c.stroke()
-    // 两道圆润声波
-    c.lineWidth = 2.15
-    for (const r of [3.4, 6.4]) {
-      c.beginPath()
-      c.arc(1.4, 0, r, -0.72, 0.72)
-      c.stroke()
+    // 开启时画两道圆润声波；静音时只留喇叭，颜色变淡
+    if (on) {
+      c.lineWidth = 2.15
+      for (const r of [3.4, 6.4]) {
+        c.beginPath()
+        c.arc(1.4, 0, r, -0.72, 0.72)
+        c.stroke()
+      }
     }
     c.restore()
   }
 
-  function iconVibe(x, y, col) {
+  function iconVibe(x, y, col, on = true) {
     c.save()
     c.translate(x, y)
     c.strokeStyle = col
@@ -550,14 +804,15 @@ export function makePaper(view) {
     // 圆润小手机 + 底部小横条
     rect(-3.6, -6.1, 7.2, 12.2, 2.4, '#00000000', col, 2.1)
     line(-1.1, 3.6, 1.1, 3.6, col, 1.7)
-    // 左右各两道震动波纹
-    for (const k of [-1, 1])
-      for (const [r, a] of [[6.1, 0.6], [8.7, 0.44]]) {
-        c.beginPath()
-        if (k > 0) c.arc(0, 0, r, -a, a)
-        else c.arc(0, 0, r, Math.PI - a, Math.PI + a)
-        c.stroke()
-      }
+    // 开启时左右各两道震动波纹；关闭时只留手机，颜色变淡
+    if (on)
+      for (const k of [-1, 1])
+        for (const [r, a] of [[6.1, 0.6], [8.7, 0.44]]) {
+          c.beginPath()
+          if (k > 0) c.arc(0, 0, r, -a, a)
+          else c.arc(0, 0, r, Math.PI - a, Math.PI + a)
+          c.stroke()
+        }
     c.restore()
   }
 
@@ -594,25 +849,15 @@ export function makePaper(view) {
     disk(cx - r * 0.34, cy - r * 0.44, r * 0.1, 'rgba(255,255,255,0.9)')
   }
 
-  // 关闭状态：右下角粉色小叉徽标
-  function offBadge(cx, cy, r) {
-    const bx = cx + r * 0.48,
-      by = cy + r * 0.48
-    disk(bx, by, 7.4, '#fff6f9')
-    disk(bx, by, 6, '#ff5d7e')
-    line(bx - 2.4, by - 2.4, bx + 2.4, by + 2.4, '#ffffff', 1.9)
-    line(bx - 2.4, by + 2.4, bx + 2.4, by - 2.4, '#ffffff', 1.9)
-  }
-
   function header({ soundOn, vibOn } = {}, cy = 26) {
     drawLogo(10, cy)
     // 右上圆形设置钮：只保留声音 / 震动
     const defs = [
-      { id: 'mute', on: soundOn, draw: (x, y, col) => iconSound(x, y, col) },
+      { id: 'mute', on: soundOn, draw: (x, y, col) => iconSound(x, y, col, soundOn) },
       {
         id: 'vibration',
         on: vibOn,
-        draw: (x, y, col) => iconVibe(x, y, col),
+        draw: (x, y, col) => iconVibe(x, y, col, vibOn),
       },
     ]
     const d = 37,
@@ -624,8 +869,7 @@ export function makePaper(view) {
       const cx = startX + i * (d + gap) + r,
         on = b.on !== false
       glossyCircle(cx, cy, r, on)
-      b.draw(cx, cy, on ? '#6b3548' : '#b493a3')
-      if (!on) offBadge(cx, cy, r)
+      b.draw(cx, cy, on ? '#6b3548' : '#b596a6')
       hit(b.id, cx - r, cy - r, d, d)
     })
   }
@@ -677,31 +921,38 @@ export function makePaper(view) {
 
   // 提示/状态文字（参考项目 hint / flavor）
   function hintText(s, y, opts = {}) {
-    const size = opts.size || 14.2,
+    const size = opts.size || 14.6,
       textStr = String(s || '')
     c.font = '800 ' + size + 'px ' + font
+    if ('letterSpacing' in c) c.letterSpacing = '0.5px'
     const tw = Math.min(282, c.measureText(textStr).width)
+    if ('letterSpacing' in c) c.letterSpacing = '0px'
     const hand = !!opts.hand,
-      iconW = hand ? size * 1.5 : 0,
-      gap = hand ? size * 0.48 : 0,
+      iconW = hand ? size * 1.3 : 0,
+      gap = hand ? size * 0.52 : 0,
       total = iconW + gap + tw,
       x0 = 160 - total / 2
-    if (hand) drawHand(x0 + iconW / 2, y, iconW * 1.05)
+    if (hand) drawHand(x0 + iconW / 2, y - 0.8, iconW * 1.05)
     c.save()
     c.font = '800 ' + size + 'px ' + font
     c.textAlign = 'left'
     c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    if ('letterSpacing' in c) c.letterSpacing = '0.5px'
+    // 白色描边让提示文字在花瓣背景上更清晰
+    c.strokeStyle = 'rgba(255,248,250,0.9)'
+    c.lineWidth = 2.8
+    c.strokeText(textStr, x0 + iconW + gap, y + 0.5, 282)
     c.fillStyle = opts.color || '#8f4a66'
-    if ('letterSpacing' in c) c.letterSpacing = '0.4px'
     c.fillText(textStr, x0 + iconW + gap, y + 0.5, 282)
     if ('letterSpacing' in c) c.letterSpacing = '0px'
     c.restore()
   }
 
-  function bagToggle(y, bagged, x = 12) {
-    // 左上角装袋/去袋分段开关：底厚度 + 渐变面 + 凸起的选中胶囊
-    const width = 92,
-      height = 25,
+  function bagToggle(y, bagged, x = 110) {
+    // 模型正下方居中的装袋/去袋分段开关：底厚度 + 渐变面 + 凸起的选中胶囊
+    const width = 100,
+      height = 27,
       half = width / 2,
       rad = height / 2
     c.save()
@@ -748,7 +999,7 @@ export function makePaper(view) {
     c.lineCap = 'round'
     c.stroke()
     c.restore()
-    c.font = '800 10.5px ' + font
+    c.font = '800 11.6px ' + font
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = bagged ? '#a8748a' : '#fffbfc'
@@ -854,7 +1105,7 @@ export function makePaper(view) {
         g.addColorStop(0.6, '#ffd3de')
         g.addColorStop(1, '#ffadc2')
         disk(cx0, cy0, d / 2, g)
-        ring(cx0, cy0, d / 2 - 0.6, '#ff5d7e', 2.2)
+        ring(cx0, cy0, d / 2 - 1.1, '#ff5d7e', 2.1)
         c.beginPath()
         c.arc(cx0, cy0, d / 2 - 2.4, Math.PI * 1.12, Math.PI * 1.74)
         c.strokeStyle = 'rgba(255,255,255,0.9)'
@@ -1198,6 +1449,8 @@ export function makePaper(view) {
   return {
     layout,
     begin,
+    startLogo,
+    logoAnimating,
     brand,
     subject,
     point,
