@@ -542,12 +542,10 @@ export function createDetail(game, ui) {
     }
     // 参考 vc_nienie 布局：左上品牌 + 右上圆钮 / 居中大主体 / 底部提示 + 缩略图导航
     const L = ui.playLayout()
-    ui.decor(L)
     ui.header({
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
     }, L.topY + 26)
-    ui.albumTab(L.topY + 88)
     const size = (L.bagSize * subjectFrac(t.item)) / bagFrac
     ui.subject(t, L.cy, size, true, L.bagSize)
     const hint = slide.error ? '加载失败，点一下重试' : slide.waiting ? '正在加载…' : status(t, game.clock())
@@ -572,7 +570,7 @@ export function createDetail(game, ui) {
     input,
     slide,
     openAlbum,
-    // Only upload the 780 x 1680 paper if a visible value changed.
+    // Only upload the paper texture if a visible value changed.
     // Toy deformation, foam and film still render every animation frame.
     paperState() {
       if (page !== 'play' || desk.active) return null

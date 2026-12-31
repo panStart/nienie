@@ -60,7 +60,6 @@ function placeholder(toy) {
   paperKey = null
   ui.begin(toys[firstItem].color)
   const L = ui.playLayout()
-  ui.decor(L)
   ui.header({ soundOn: true, vibOn: true }, L.topY + 26)
   if (!failed && view.images.first && (!toy || toy.item === firstItem)) {
     // 与真实袋框同尺寸同位置，避免占位帧切到真实渲染时跳动

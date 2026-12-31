@@ -104,12 +104,10 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     const t = game.current, data = game.archive.data
     const L = ui.playLayout()
     ui.begin(toys[t.item].color)
-    ui.decor(L)
     ui.header({
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
     }, L.topY + 26)
-    ui.albumTab(L.topY + 88)
     const isFirst = t.item === firstItem
     if (isFirst && demo === 'waiting' && !userTouched && !demoTimer && t.stage === 0)
       demoTimer = setTimeout(demoTick, 600)

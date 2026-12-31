@@ -16,6 +16,21 @@ export function makeSound(host = dy) {
   const mainBreak = {},
     residue = {},
     charging = {}
+  // 优先使用抖音小游戏原生音频上下文：WebView 的 <audio> 在用户首次触摸前会被
+  // 自动播放策略拦截（首进自动破皮演示因此没有声音），原生 InnerAudioContext 不受限。
+  function createAudio() {
+    try {
+      if (typeof host.createInnerAudioContext === 'function') {
+        const a = host.createInnerAudioContext()
+        if (a && typeof a.play === 'function') return a
+      }
+    } catch {}
+    try {
+      return new Audio()
+    } catch {
+      return {}
+    }
+  }
   function schedulePart(track, key, gain, ms) {
     if (muted || blocked || !visible) return
     const timer = setTimeout(() => {
@@ -30,10 +45,12 @@ export function makeSound(host = dy) {
     const play = () => {
       if (muted || blocked || !visible) return
       try {
-        const a = dialogue || (dialogue = new Audio())
-        a.pause()
+        const a = dialogue || (dialogue = createAudio())
+        a.pause?.()
         a.src = rootFor(id) + 'assets/audio/line' + id + take + '.mp3'
-        a.currentTime = 0
+        try {
+          a.currentTime = 0
+        } catch {}
         a.volume = 0.79
         a.play()?.catch?.(() => {})
       } catch {}
@@ -53,10 +70,10 @@ export function makeSound(host = dy) {
     prepared = -1
   const itemSound = /^(echo|give|knead|ooze|pat|poke|pull|shatter|split|squish|tear|unfold)([0-9]+)$/
   function bind(lane, key) {
-    const a = lane.audio || (lane.audio = new Audio())
+    const a = lane.audio || (lane.audio = createAudio())
     if (lane.key !== key) {
       const match = itemSound.exec(key)
-      if (lane.key) a.pause()
+      if (lane.key) a.pause?.()
       a.src = (match ? rootFor(+match[2]) : '') + 'assets/audio/' + key + '.mp3'
       lane.started = false
       lane.key = key
@@ -88,8 +105,10 @@ export function makeSound(host = dy) {
       const replay = lane.key === key
       const a = bind(lane, key)
       if (replay && lane.started) {
-        a.pause()
-        a.currentTime = 0
+        a.pause?.()
+        try {
+          a.currentTime = 0
+        } catch {}
       }
       lane.started = true
       // v28 音色：脆响类每次播放速率微变（配合离线均衡/降调处理），与原版区分

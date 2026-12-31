@@ -350,7 +350,11 @@ export function createRenderer(canvas) {
         resolve()
       }
       const png =
-        key === 'catalog' ? 'detail/assets/catalog.png' : root + 'assets/skins/' + key + '.png'
+        key === 'background'
+          ? 'assets/ui/background.jpg'
+          : key === 'catalog'
+            ? 'detail/assets/catalog.png'
+            : root + 'assets/skins/' + key + '.png'
       let compact = webImages?.has(key)
       im.onerror = () => {
         if (!compact || disposed) return reject(Error('贴图 ' + key))
@@ -370,6 +374,7 @@ export function createRenderer(canvas) {
       image('garnishes'),
       image('film'),
       image('liner'),
+      image('background', false),
       // 当前 5 款的专属缩略图（由 toyMeta.js 注册）
       ...thumbImages.map((key) => image(key, false)),
     ]
@@ -429,13 +434,18 @@ export function createRenderer(canvas) {
     renderer.render(layer, camera)
   }
   function resize(w, h) {
-    // Resolve small screens at native 2x. Bound fill rate and both slide
-    // textures on taller devices without changing logical touch coordinates.
-    const budget = Math.sqrt(1330000 / Math.max(1, w * h))
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.max(1, budget)))
+    // 尽量贴近屏幕原生像素密度（上限 3x），再用总像素预算兜底高分辨率屏的填充率
+    const budget = Math.sqrt(3000000 / Math.max(1, w * h))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3, Math.max(1, budget)))
     renderer.setSize(w, h, false)
+    // 纸面 UI 直接按 WebGL 实际缓冲分辨率绘制，纹理与像素 1:1，避免二次缩放发糊
+    if (underlay.width !== canvas.width || underlay.height !== canvas.height) {
+      underlay.width = canvas.width
+      underlay.height = canvas.height
+      uiTexture.needsUpdate = true
+    }
     spin.value[2] = w / Math.max(1, h)
-    renderer.setClearColor(0xfff0c9)
+    renderer.setClearColor(0xfce3ea)
     renderer.clear()
   }
   function paint(toy, loc, t, w, h) {
