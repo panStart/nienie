@@ -48,6 +48,7 @@ export function bindFilm(THREE) {
     const fs = `
  precision highp float;
  uniform sampler2D cover;
+ uniform float fade;
  varying vec2 tex;
  varying vec3 slope;
  varying vec2 shift;
@@ -75,13 +76,15 @@ export function bindFilm(THREE) {
    float light=ambient+window*.44+edge*.33+strip*.39+fill*.35+glint*.117+ridge*.05+film.b*.55;
    float shade=.05*dark+ridge*.02+.025*smoothstep(.13,.35,m.y);
    vec3 tone=(vec3(.988,.998,1.)*light+vec3(.96,.72,.78)*shade)/(light+shade);
-   gl_FragColor=vec4(tone,film.a*min(.72,light+shade));
+   gl_FragColor=vec4(tone,film.a*min(.72,light+shade)*fade);
  }`
     const a = new Vector4(),
       b = new Vector4(),
       drag = new Vector4()
     // v41 袋膜自有 wrapped/grip uniform：grip 坐标换算到袋框（物品坐标 × k）
     const wrapped = { value: 0 }
+    const fade = { value: 0 }
+    let fadeFrom = 0, fadeTo = 0, fadeStart = -1e9, fadeInit = false
     const gripA = { value: new Float32Array(4) }
     const gripB = { value: new Float32Array(4) }
     const material = new ShaderMaterial({
@@ -92,6 +95,7 @@ export function bindFilm(THREE) {
         drag: { value: drag },
         cover: { value: null },
         wrapped,
+        fade,
         pouchK: { value: 1 },
         gripA,
         gripB,
@@ -121,15 +125,16 @@ export function bindFilm(THREE) {
         `uniform vec4 viewport;
       varying vec2 tex;
       void main(){tex=position.xy+.5;gl_Position=vec4(viewport.xy+bend(position.xy)*viewport.zw,.9,1.);}`,
-      fragmentShader: `uniform sampler2D backing; varying vec2 tex;
+      fragmentShader: `uniform sampler2D backing; uniform float fade; varying vec2 tex;
       void main(){
         vec4 c=texture2D(backing,tex);
-        gl_FragColor=vec4(c.rgb/max(c.a,.001),c.a);
+        gl_FragColor=vec4(c.rgb/max(c.a,.001),c.a*fade);
       }`,
       uniforms: {
         viewport,
         backing: { value: null },
         wrapped,
+        fade,
         pouchK: { value: 1 },
         gripA,
         gripB,
@@ -144,14 +149,20 @@ export function bindFilm(THREE) {
     liner.frustumCulled = false
     liner.visible = false
     liner.renderOrder = 0.2
-    function update(t, map, body, gap, impulse, backing, k = 1) {
-      liner.visible = mesh.visible = !!t.bagged
-      if (!mesh.visible) return
+    function update(t, map, body, gap, impulse, backing, k = 1, now = performance.now()) {
+      // 去袋/装袋淡入淡出：袋膜与衬里 240ms 渐变，不再瞬间出现/消失
+      const target = t.bagged ? 1 : 0
+      if (!fadeInit) { fadeInit = true; fadeFrom = fadeTo = fade.value = target }
+      else if (target !== fadeTo) { fadeFrom = fade.value; fadeTo = target; fadeStart = now }
+      const fp = Math.min(1, Math.max(0, (now - fadeStart) / 240))
+      fade.value = fadeFrom + (fadeTo - fadeFrom) * (1 - Math.pow(1 - fp, 3))
+      liner.visible = mesh.visible = fade.value > 0.01
+      if (!mesh.visible) return fade.value
       lining.uniforms.backing.value = backing
       drape.follow(body, t.tear, gap, impulse, k)
       field.needsUpdate = true
       material.uniforms.cover.value = map
-      wrapped.value = 1
+      wrapped.value = fade.value
       for (const [dst, src] of [
         [gripA.value, t.film.grips[0]],
         [gripB.value, t.film.grips[1]],
@@ -173,6 +184,7 @@ export function bindFilm(THREE) {
       }
       set(a, h?.a, 0)
       set(b, h?.b, 2)
+      return fade.value
     }
     // 袋面印刷贴纸与袋膜共用同一套形变/光影 uniform，保证贴纸像印在膜上
     return { mesh, liner, update, filmUniforms: material.uniforms }

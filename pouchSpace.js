@@ -116,7 +116,8 @@ vec2 bend(vec2 p) {
   return p+gripA.zw*exp(-32.*dot(a,a))+gripB.zw*exp(-32.*dot(b,b));
 }
 vec2 enclosed(vec2 p) {
-  if(wrapped<.5)return p;
+  // wrapped 0..1 连续过渡：去袋/装袋时袋壁压缩渐入渐出，不再瞬间跳变
+  if(wrapped<=0.)return p;
   // v42: the bag frame is uniform and the item is scaled inside it
   // (pouchK = item box / bag box), so the weld wall in item coords is
   // wall/pouchK. Without this, round items (r=0.46) were squashed
@@ -127,6 +128,6 @@ vec2 enclosed(vec2 p) {
   vec2 a=abs(p);
   vec2 q=max(vec2(0.),a-vec2(w-c))/c;
   a=min(a,vec2(w-c))+c*q*inversesqrt(1.+q*q);
-  return bend(sign(p)*a);
+  return mix(p,bend(sign(p)*a),clamp(wrapped,0.,1.));
 }
 `

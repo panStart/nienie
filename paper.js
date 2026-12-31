@@ -408,17 +408,21 @@ export function makePaper(view) {
     // 操作排被抬到约 70%），改按屏高贴极限：页眉中心贴宿主导航行正下方
     // （约 12.8% 屏高，logo 顶边约 10.5%，不压导航），操作排底边贴宿主
     // 「进入详情」按钮正上方（按钮顶边约 79.3% 屏高，停 78.2% 留一线）。
-    const headerY = Math.min(topY + 27, H * 0.136)
+    const headerY = Math.min(topY + 33, H * 0.144)
     const areaTop = headerY + 20
     const opsBottom = H * (detail ? 0.8 : 0.782)
-    const toggleY = opsBottom - ROW_H
+    // Feed 操作排下方留一行引导文案（进详情双手滑捏），整排上移腾位，
+    // 文案底边仍停在宿主「进入详情」按钮上方；详情页不显示引导，布局不变
+    const GUIDE = detail ? 0 : 22
+    const toggleY = opsBottom - GUIDE - ROW_H
+    const guideY = opsBottom - 8
     const hintY = toggleY - GAP - TEXT / 2
     const bagBottom = hintY - TEXT / 2 - GAP
     const bagSize = Math.max(150, Math.min(298, (bagBottom - areaTop) / 0.92))
     const cy = (areaTop + bagBottom) / 2
     const navY = toggleY
     const nameY = hintY
-    return { topY, botY, headerY, navY, hintY, nameY, areaTop, areaBottom: opsBottom, bagSize, cy, toggleY }
+    return { topY, botY, headerY, navY, hintY, nameY, areaTop, areaBottom: opsBottom, bagSize, cy, toggleY, guideY }
   }
 
   // ---------- 品牌与页眉（「咔滋捏捏」裂壳团子：立体果冻麻薯 + 裂开的脆糖壳 + 有层次的双色贴纸字） ----------
@@ -641,6 +645,11 @@ export function makePaper(view) {
     c.restore()
   }
 
+  // 去袋/装袋选中胶囊滑动动画：240ms 果冻滑移 + 途中拉伸，文字明暗随位置渐变
+  let togglePos = null, toggleFrom = 0, toggleTo = 1, toggleStart = -1e9
+  function toggleAnimating() {
+    return performance.now() - toggleStart < 260
+  }
   function bagToggle(y, bagged, x = 110, height = 30) {
     // 模型正下方居中的装袋/去袋分段开关：底厚度 + 渐变面 + 凸起的选中胶囊
     const width = 96,
@@ -659,9 +668,16 @@ export function makePaper(view) {
     const fg = linGrad(0, y, 0, y + height, [[0, '#ff8fab'], [1, '#ff5d81']])
     rect(x, y, width, height, rad, fg, '#f28bab', 1.1)
     lowerRim(x, y, width, height, 'rgba(240,160,188,0.5)', 1.8, 1.6)
-    // 选中段：凸起的深玫瑰小胶囊
-    const px = bagged ? x + half + 1.6 : x + 1.6,
-      pw = half - 3.2,
+    // 选中段：凸起的深玫瑰小胶囊，切换时滑过去而不是瞬间跳位
+    const target = bagged ? 1 : 0, now = performance.now()
+    if (togglePos === null) { togglePos = toggleFrom = toggleTo = target }
+    else if (target !== toggleTo) { toggleFrom = togglePos; toggleTo = target; toggleStart = now }
+    const tp = Math.min(1, Math.max(0, (now - toggleStart) / 240))
+    const te = 1 + 2.2 * Math.pow(tp - 1, 3) + 1.2 * Math.pow(tp - 1, 2) // easeOutBack 轻回弹
+    togglePos = tp >= 1 ? toggleTo : toggleFrom + (toggleTo - toggleFrom) * te
+    const stretch = Math.sin(Math.PI * tp) * 5 * Math.abs(toggleTo - toggleFrom)
+    const px = x + 1.6 + togglePos * half - stretch / 2,
+      pw = half - 3.2 + stretch,
       ph = height - 3.2,
       py = y + 1.6
     rect(px, py + 1.9, pw, ph, ph / 2, 'rgba(190,40,85,0.22)')
@@ -671,9 +687,10 @@ export function makePaper(view) {
     c.font = '800 12.5px ' + font
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.fillStyle = bagged ? 'rgba(255,251,252,0.72)' : '#fffbfc'
+    const pos01 = Math.max(0, Math.min(1, togglePos))
+    c.fillStyle = 'rgba(255,251,252,' + (0.72 + 0.28 * (1 - pos01)).toFixed(3) + ')'
     c.fillText('去袋', x + half / 2, y + height / 2)
-    c.fillStyle = bagged ? '#fffbfc' : 'rgba(255,251,252,0.72)'
+    c.fillStyle = 'rgba(255,251,252,' + (0.72 + 0.28 * pos01).toFixed(3) + ')'
     c.fillText('装袋', x + half + half / 2, y + height / 2)
     hit('wrap', x, y, width, height)
   }
@@ -1119,6 +1136,7 @@ export function makePaper(view) {
     hintText,
     nav,
     bagToggle,
+    toggleAnimating,
     actionRow,
     meter,
     demoRing,

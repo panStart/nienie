@@ -204,8 +204,8 @@ function tick() {
   if (before !== toy?.stage || speech !== toy?.caption || pocket !== toy?.encounter?.signal)
     invalidate(true)
   // logo 开场裂壳动画期间逐帧重绘纸面（约 30fps 上限）
-  const logoAnim = ui.logoAnimating?.() ?? false
-  if (logoAnim) dirty = true
+  const logoAnim = (ui.logoAnimating?.() ?? false) || (ui.toggleAnimating?.() ?? false)
+  if (logoAnim) { dirty = true; paperKey = null }
   if (dirty && (listMoved || active.scrolling || (logoAnim ? t - paintAt >= 26 : t - paintAt >= 80))) {
     const k = active.paperState?.()
     if (!k || k !== paperKey) {
@@ -230,7 +230,7 @@ function tick() {
   if (!slide?.busy) prepareToy(toy)
   if (active.canPrime && !slide.busy) slide.prepare()
   cache.trim([toy?.item, game.current.item, slide?.incoming?.item])
-  if (moving || dirty || active.deskActive || slide?.animating || ui.logoAnimating?.()) schedule()
+  if (moving || dirty || active.deskActive || slide?.animating || ui.logoAnimating?.() || ui.toggleAnimating?.()) schedule()
   else last = 0
 }
 // Start only after presenting the first interactive frame. A transient failure

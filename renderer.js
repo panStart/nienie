@@ -265,6 +265,7 @@ export function createRenderer(canvas) {
       stkOffset,
       stkSize,
       wrapped: fu.wrapped,
+      fade: fu.fade,
       pouchK: fu.pouchK,
       gripA: fu.gripA,
       gripB: fu.gripB,
@@ -299,7 +300,7 @@ export function createRenderer(canvas) {
         gl_Position=vec4(viewport.xy+(p+vShift)*viewport.zw, 0.0, 1.0);
       }`,
     fragmentShader: `precision highp float;
-      uniform sampler2D map; uniform sampler2D cover;
+      uniform sampler2D map; uniform sampler2D cover; uniform float fade;
       varying vec2 vUv; varying vec2 vBag; varying vec2 vShift;
       float box(vec2 v, vec2 radius) {
         vec2 d=abs(v)/radius;
@@ -331,7 +332,7 @@ export function createRenderer(canvas) {
         // 油墨半透明融合：不完全遮住膜面，边缘自然羽化
         float alpha=c.a*.94;
         vec3 col=mix(vec3(.62,.30,.42),ink,clamp(c.a*3.,0.,1.));
-        gl_FragColor=vec4(col,max(alpha,shadow));
+        gl_FragColor=vec4(col,max(alpha,shadow)*fade);
       }`,
   })
   const stickerGeo = new PlaneGeometry(1, 1, 28, 28)
@@ -569,13 +570,16 @@ export function createRenderer(canvas) {
         mid = tear?.mid || [0, 0]
       const impulse = final ? 1.56 * Math.exp(-elapsed * 6.7) * Math.sin(elapsed * 23) : 0
       const gap = split ? splitGap(tear, elapsed, impulse) : 0
-      wrapUniforms.wrapped.value = toy.bagged ? 1 : 0
       wrapUniforms.pouchK.value = bagK
       setPouchScale(bagK)
       wrapUniforms.gripA.value = toy.film.grips[0]
       wrapUniforms.gripB.value = toy.film.grips[1]
-      if (skins.film && skins.liner)
-        bag.update(toy, skins.film, model.mesh, gap, impulse, skins.liner, bagK)
+      // 袋膜淡入淡出进度同步给主体袋壁压缩与袋面贴纸，三者一起过渡
+      const bagFade = skins.film && skins.liner
+        ? bag.update(toy, skins.film, model.mesh, gap, impulse, skins.liner, bagK, t)
+        : toy.bagged ? 1 : 0
+      wrapUniforms.wrapped.value = bagFade
+      stickerMesh.visible = bagFade > 0.01 && !!skins.film
       // Keep the original Blender mesh until its last section is removed.
       // Only the material surfacing through the broken skin needs meshing.
       if (!final) mold.update(toy, model, baseMap, shell.texture, surfaceGloss[item])

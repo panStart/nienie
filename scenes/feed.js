@@ -139,6 +139,7 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     }
     ui.hintText(hint, L.hintY, { hand: true, size: 12.5 })
     ui.actionRow(L.toggleY, t.bagged, 'again')
+    ui.hintText('进入详情，双手滑着捏更解压', L.guideY, { size: 11.5, cx: 146, color: '#b06a86' })
     if (ui.helpOpen) ui.help()
   }
   return {
