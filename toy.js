@@ -1,4 +1,3 @@
-import { packedExtent } from './pouchFill.js'
 import { defaults, resolve, makeZones } from './feel.js'
 import { makePulp } from './pulp.js'
 import { settleChips } from './inclusions.js'
@@ -379,9 +378,8 @@ export function createToy(
   const pulp = makePulp(item, material, zones, bagged, sound)
   wear.body = pulp
   function worldMove(id, x, y) {
-    const edge = stage === 2 && bagged() && material.tissue ? packedExtent(item) : 0
-    x = clamp(x, -(edge || 0.45), edge || 0.45)
-    y = clamp(y, -(edge || 0.421), edge || 0.421)
+    x = clamp(x, -0.45, 0.45)
+    y = clamp(y, -0.421, 0.421)
     const p = tips.get(id)
     if (!p) return move(id, x, y)
     if (!pulp.grip.has(id) && !p.filmOnly) {
