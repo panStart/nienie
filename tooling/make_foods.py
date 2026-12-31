@@ -31,15 +31,19 @@ from foodlib import (
 
 
 # ============================================================ 糖葫芦 (item 101)
-TH_BALLS = [(0.004, -0.205), (-0.004, 0.006), (0.003, 0.216)]
-TH_R = 0.136
+# 两串并排、上下错落：左串略高，右串略低
+TH_STICKS = [(-0.145, -0.055), (0.145, 0.055)]
+TH_BALLS = [(-0.145, -0.285), (-0.145, -0.05), (-0.145, 0.185),
+            (0.145, -0.175), (0.145, 0.06), (0.145, 0.295)]
+TH_R = 0.118
 
 
 def th_mask(d, fill=255):
-    # stick with pointed top
-    d.polygon([(px(-0.024), py(-0.405)), (px(0.024), py(-0.405)), (px(0.0), py(-0.468))], fill=fill)
-    d.rectangle([px(-0.024), py(-0.405), px(0.024), py(0.478)], fill=fill)
-    d.ellipse([px(-0.024), py(0.462), px(0.024), py(0.49)], fill=fill)
+    # two sticks with pointed tops, staggered vertically
+    for cx, dy in TH_STICKS:
+        d.polygon([(px(cx - 0.020), py(-0.38 + dy)), (px(cx + 0.020), py(-0.38 + dy)), (px(cx), py(-0.44 + dy))], fill=fill)
+        d.rectangle([px(cx - 0.020), py(-0.38 + dy), px(cx + 0.020), py(0.42 + dy)], fill=fill)
+        d.ellipse([px(cx - 0.020), py(0.405 + dy), px(cx + 0.020), py(0.432 + dy)], fill=fill)
     for cx, cy in TH_BALLS:
         r = TH_R * 1.02
         d.ellipse([px(cx - r), py(cy - r), px(cx + r), py(cy + r)], fill=fill)
@@ -49,12 +53,13 @@ def th_mesh(burst=False):
     parts = []
     for i, (cx, cy) in enumerate(TH_BALLS):
         parts.append(sphere(cx, cy, 0.0, TH_R, TH_R, TH_R * 0.96, nu=18, nv=26))
-    rings = [(-0.475, 0.0, 0.0, 0.0), (-0.458, 0.008, 0.008, 0), (-0.44, 0.015, 0.015, 0), (-0.40, 0.0205, 0.0205, 0),
-             (-0.15, 0.0225, 0.0225, 0), (0.30, 0.0225, 0.0225, 0), (0.462, 0.0225, 0.0225, 0), (0.476, 0.018, 0.018, 0), (0.484, 0.0, 0.0, 0)]
-    parts.append(lathe_y(rings, n_theta=12))
+    for cx, dy in TH_STICKS:
+        rings = [(-0.445 + dy, 0.0, 0.0, cx), (-0.43 + dy, 0.007, 0.007, cx), (-0.415 + dy, 0.013, 0.013, cx), (-0.38 + dy, 0.0175, 0.0175, cx),
+                 (-0.15 + dy, 0.019, 0.019, cx), (0.30 + dy, 0.019, 0.019, cx), (0.405 + dy, 0.019, 0.019, cx), (0.418 + dy, 0.015, 0.015, cx), (0.426 + dy, 0.0, 0.0, cx)]
+        parts.append(lathe_y(rings, n_theta=12))
     verts, tris = combine(parts)
     if burst:
-        verts = dent_front(verts, 0.0, 0.006, 0.112, 0.108, 0.20, rim_push=0.006, rim_z=0.015, zmin=0.025)
+        verts = dent_front(verts, TH_BALLS[4][0], TH_BALLS[4][1], 0.105, 0.102, 0.20, rim_push=0.006, rim_z=0.015, zmin=0.025)
     return verts, tris
 
 
@@ -62,23 +67,24 @@ def th_art(state):
     random.seed(101)
     img = Image.new('RGB', (R, R), (250, 238, 220))
     d = ImageDraw.Draw(img)
-    # wooden stick
-    x0, x1 = px(-0.024), px(0.024)
-    for x in range(int(x0), int(x1) + 1):
-        t = (x - x0) / max(1, (x1 - x0))
-        shade = 0.72 + 0.28 * max(0.0, math.sin(math.pi * t)) ** 0.7
-        col = (int(238 * shade), int(203 * shade), int(146 * shade))
-        d.line([(x, py(-0.47)), (x, py(0.485))], fill=col)
+    # wooden sticks
+    for cx, dy in TH_STICKS:
+        x0, x1 = px(cx - 0.020), px(cx + 0.020)
+        for x in range(int(x0), int(x1) + 1):
+            t = (x - x0) / max(1, (x1 - x0))
+            shade = 0.72 + 0.28 * max(0.0, math.sin(math.pi * t)) ** 0.7
+            col = (int(238 * shade), int(203 * shade), int(146 * shade))
+            d.line([(x, py(-0.44 + dy)), (x, py(0.428 + dy))], fill=col)
     # wood grain
     for _ in range(16):
-        gx = px(random.uniform(-0.019, 0.019))
+        gx = px(random.choice(TH_STICKS)[0] + random.uniform(-0.016, 0.016))
         pts = []
         for k in range(12):
             yy = -0.44 + k * 0.078
             pts.append((gx + 3 * math.sin(k * 1.3 + gx * 0.01), py(yy)))
         d.line(pts, fill=(186, 142, 84, 90), width=2)
     # pointed tip highlight
-    d.polygon([(px(-0.012), py(-0.43)), (px(-0.004), py(-0.458)), (px(-0.003), py(-0.43))], fill=(255, 236, 190))
+    [d.polygon([(px(cx - 0.010), py(-0.405 + dy)), (px(cx - 0.003), py(-0.43 + dy)), (px(cx - 0.002), py(-0.405 + dy))], fill=(255, 236, 190)) for cx, dy in TH_STICKS]
 
     # balls base shading per pixel
     pix = img.load()
@@ -137,8 +143,8 @@ def th_burst_art(base):
     img = base.copy()
     lay = Image.new('RGBA', (R, R), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
-    cx, cy = TH_BALLS[1]
-    rx, ry = 0.108, 0.105
+    cx, cy = TH_BALLS[4]
+    rx, ry = 0.102, 0.100
 
     def blob(scale, wob=1.0, steps=120):
         pts = []
@@ -207,10 +213,10 @@ def make_tanghulu():
 def make_tanghulu_mold():
     random.seed(101)
     pitch, pscale = 0.117, 0.342
-    anchors = [(0.0, -0.20), (0.0, 0.0), (0.0, 0.20), (-0.06, -0.10), (0.06, 0.10)]
+    anchors = TH_BALLS + [(-0.145, -0.14), (0.145, 0.14)]
     stamps, ins = [], []
     for row in range(-8, 9):
-        for col in range(-4, 5):
+        for col in range(-8, 9):
             nx = pitch * (col + (0.5 if row & 1 else 0.0))
             ny = pitch * (row * 0.866)
             x, y = nx * pscale, ny * pscale

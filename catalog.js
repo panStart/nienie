@@ -233,7 +233,7 @@ export const crispClass = (id) => ([16, 12].includes(id) ? '硬脆' : '酥脆')
 // 袋内留白随物品大小变化（草莓最小留白最多，西瓜片最大留白最少）。
 export const bagFrac = 0.78
 export const subjectFrac = (id) =>
-  ({ 100: 0.57, 16: 0.68, 12: 0.5, 80: 0.62, 101: 0.5 })[id] ?? 0.75
+  ({ 100: 0.57, 16: 0.68, 12: 0.5, 80: 0.62, 101: 0.62 })[id] ?? 0.75
 // Reward, anchor, tolerance, visual and gesture. Item IDs remain stable across saves.
 export const secrets = [
   ['四瓣梅花印', 0, 0.089, 0.1, 'paw', 'pearls'],
