@@ -409,7 +409,7 @@ export function makePaper(view) {
     const detail = curScene === 'detail'
     // 袋子操作区位置尺寸保持原样：先按原布局算 bagSize/cy，不受下方元素移动影响。
     // 下方元素整体往上靠：以袋底为锚，开关→提示→底部菜单统一 14 间距。
-    const GAP = 14,
+    const GAP = detail ? 14 : 10,
       TEXT = 12.5,
       TOGGLE_H = 24
     const topY = safeTop,
@@ -419,15 +419,35 @@ export function makePaper(view) {
       refToggleY = refHintY - 42,
       areaBottom = refToggleY - 10,
       areaTop = topY + (detail ? 68 : 78),
-      bagSize = Math.max(140, Math.min(detail ? 270 : 258, (areaBottom - areaTop) / 1.04)),
-      cy = detail
+      bagSize = Math.max(140, Math.min(detail ? 270 : 258, (areaBottom - areaTop) / 1.04))
+    let cy = detail
         ? areaTop + bagSize * 0.55 + 4
-        : Math.min((areaTop + areaBottom) / 2, areaBottom - bagSize * 0.55),
-      bagBottom = cy + bagSize * 0.72,
-      toggleY = bagBottom + GAP,
-      hintY = toggleY + TOGGLE_H + GAP + TEXT / 2,
-      navY = hintY + TEXT / 2 + GAP - 2.5,
-      nameY = toggleY - GAP - TEXT / 2
+        : Math.min((areaTop + areaBottom) / 2, areaBottom - bagSize * 0.55)
+    const bagBottom = cy + bagSize * 0.72
+    // Feed 宿主「进入详情」按钮与底部文案占下部约 24% 高度，安全区未必包含它：
+    // 下方整组（开关→提示→选款菜单）改按宿主按钮上方锚定上移，等距 GAP，
+    // 菜单底边停在约 75.8% 屏高，不被宿主遮挡；开关不压袋体下缘。
+    let toggleY, hintY, navY
+    if (detail) {
+      toggleY = bagBottom + GAP
+      hintY = toggleY + TOGGLE_H + GAP + TEXT / 2
+      navY = hintY + TEXT / 2 + GAP - 2.5
+    } else {
+      navY = Math.min(botY - 40, H * 0.758 - 40)
+      hintY = navY - GAP - TEXT / 2 + 2.5
+      toggleY = Math.max(hintY - TEXT / 2 - GAP - TOGGLE_H, cy + bagSize * 0.52 + 4)
+      hintY = toggleY + TOGGLE_H + GAP + TEXT / 2
+      navY = hintY + TEXT / 2 + GAP - 2.5
+      // 短屏时整组连同袋子一起上移，保证菜单底边不进宿主按钮区
+      const overflow = navY + 40 - H * 0.758
+      if (overflow > 0) {
+        cy -= overflow
+        toggleY -= overflow
+        hintY -= overflow
+        navY -= overflow
+      }
+    }
+    const nameY = toggleY - GAP - TEXT / 2
     return { topY, botY, navY, hintY, nameY, areaTop, areaBottom, bagSize, cy, toggleY }
   }
 
