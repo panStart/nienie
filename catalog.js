@@ -10,8 +10,7 @@ import previous from './spans04.js'
 import sculpted from './sculptSpans.js'
 import outlines from './hitMap.js'
 import market from './marketSpans.js'
-import sweetSpans from './sweetpotatoSpans.js'
-import foodSpans from './foodSpans.js'
+import { extraSpans } from './toyMeta.js'
 import moreSpans from './extraSpans.js'
 
 export const toys = [
@@ -228,29 +227,13 @@ export const toys = [
 // 当前版本仅保留 5 款主推：烤红薯 + 4 款新作（西瓜 / 草莓 / 菠萝油 / 糖葫芦）
 export const firstItem = 100
 export const regular = [100, 16, 12, 80, 101]
-// v43 换回原版模型：展示名与脆感分类按原版 6 款
 export const displayTitle = (id) => toys[id].title
 export const crispClass = (id) => ([16, 12].includes(id) ? '硬脆' : '酥脆')
 // v41 袋子外框统一一致（占屏宽 78%），物品在袋内按真实相对大小分档缩小，
 // 袋内留白随物品大小变化（草莓最小留白最多，西瓜片最大留白最少）。
 export const bagFrac = 0.78
 export const subjectFrac = (id) =>
-  ({ 99: 0.68, 80: 0.62, 4: 0.55, 16: 0.68, 12: 0.5, 20: 0.58, 100: 0.57, 101: 0.5 })[id] ?? 0.75
-export const shelves = [
-  ['当前五款', [100, 16, 12, 80, 101]],
-  ['鲜果', []],
-  ['小吃', []],
-  ['冰饮', []],
-  ['珍藏', []],
-  ['表情馆', []],
-  ['捏过的', []],
-  ['我做的', []],
-  ['新品', []],
-  ['烘焙', []],
-  ['茶点', []],
-  ['脆巧', []],
-  ['萌趣', []],
-]
+  ({ 100: 0.57, 16: 0.68, 12: 0.5, 80: 0.62, 101: 0.5 })[id] ?? 0.75
 // Reward, anchor, tolerance, visual and gesture. Item IDs remain stable across saves.
 export const secrets = [
   ['四瓣梅花印', 0, 0.089, 0.1, 'paw', 'pearls'],
@@ -423,7 +406,7 @@ export function onToy(item, x, y, end = false, legacy = false) {
               ? previous[key]
               : legacy
                 ? outlines[key] || moreSpans[key] || market[key]
-                : foodSpans[key] || sweetSpans[key] || sculpted[key] || castSpans[key] || seasonSpans[key]
+                : extraSpans[key] || sculpted[key] || castSpans[key] || seasonSpans[key]
   if (!map) return false
   const row = map[Math.floor((y + 0.5) * 128)]
   const u = (x + 0.5) * 128

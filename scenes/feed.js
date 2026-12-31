@@ -1,10 +1,10 @@
 import { toys, regular, displayTitle, crispClass, subjectFrac, bagFrac, dist, firstItem } from '../catalog.js'
 
 // 参考 vc_nienie 布局：左上品牌 + 右上圆钮 / 居中大主体 / 底部提示 + 缩略图导航。
-// 保留原有玩法：分段装袋开关、重捏、下一个、图鉴、音效/震动开关与首次自动点陷演示。
+// 保留原有玩法：分段装袋开关、重捏、图鉴、音效/震动开关与首次自动破皮演示。
 export function createFeed(game, ui, next = () => game.next(), openAlbum = null) {
   let down = null
-  // 自动演示状态机：waiting -> ring(触点圈) -> pressed(已点陷) -> hint(下面该你了) -> done
+  // 自动演示状态机：waiting -> ring(触点圈) -> cracked(已破皮) -> hint(下面该你了) -> done
   let demo = 'waiting', demoAt = 0, demoTimer = null, userTouched = false
   const DEMO_U = 0.02, DEMO_V = -0.06
   function demoTick() {
@@ -15,12 +15,13 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     const now = game.clock()
     if (demo === 'waiting') { demo = 'ring'; demoAt = now }
     else if (demo === 'ring' && now - demoAt > 650) {
-      demo = 'pressed'; demoAt = now
+      // 首次进入演示：触点圈收拢到位置时直接破皮，不再先按压把整只红薯压小一圈
+      demo = 'cracked'; demoAt = now
       try {
-        t.grid.press(DEMO_U, DEMO_V, 0.52)
-        setTimeout(() => { if (!userTouched) { try { t.single(DEMO_U, DEMO_V, 0.09) } catch {} game.redraw?.() } }, 200)
+        t.single(DEMO_U, DEMO_V, 0.09)
       } catch {}
-    } else if (demo === 'pressed' && now - demoAt > 500) { demo = 'hint'; demoAt = now }
+      game.redraw?.()
+    } else if (demo === 'cracked' && now - demoAt > 500) { demo = 'hint'; demoAt = now }
     else if (demo === 'hint' && now - demoAt > 3600) { demo = 'done' }
     game.redraw?.()
     if (demo !== 'done') demoTimer = setTimeout(demoTick, 60)
@@ -112,13 +113,13 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     const isFirst = t.item === firstItem
     if (isFirst && demo === 'waiting' && !userTouched && !demoTimer && t.stage === 0)
       demoTimer = setTimeout(demoTick, 600)
-    const hint = isFirst && !userTouched && (demo === 'hint' || demo === 'pressed' || t.stage > 0) ? '下面该你了，点一点试试'
+    const hint = isFirst && !userTouched && (demo === 'hint' || demo === 'cracked' || t.stage > 0) ? '下面该你了，点一点试试'
       : crispClass(t.item) + ' · ' + (crispClass(t.item) === '硬脆'
           ? (t.bagged ? '隔着袋子，敲一敲硬壳' : '敲一敲硬壳，听它崩开')
           : (t.bagged ? '隔着袋子，点出第一个小坑' : '点一点酥皮，听它裂开'))
     const size = (L.bagSize * subjectFrac(t.item)) / bagFrac
     ui.subject(t, L.cy, size, true, L.bagSize)
-    if (isFirst && (demo === 'ring' || demo === 'pressed')) {
+    if (isFirst && (demo === 'ring' || demo === 'cracked')) {
       const [ox, oy] = ui.tiltPoint(DEMO_U * size, DEMO_V * size)
       ui.demoRing(160 + ox, L.cy + oy, game.clock() - demoAt)
     }

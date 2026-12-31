@@ -2,20 +2,12 @@
   "detailEntry": "scenes/detail.js",
   "subPackages": [
     {
-      "name": "soft",
-      "entry": "scenes/soft.js"
-    },
-    {
       "name": "fresh",
       "entry": "scenes/fresh.js"
     },
     {
       "name": "snack",
       "entry": "scenes/snack.js"
-    },
-    {
-      "name": "summer",
-      "entry": "scenes/summer.js"
     },
     {
       "name": "bistro",

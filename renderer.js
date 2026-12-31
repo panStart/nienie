@@ -81,6 +81,7 @@ import { gelVS, gelFS } from './materials.js'
 import { drawDust } from './syrup.js'
 import { bindToppings } from './toppings.js'
 import { decodeMesh } from './lattice.js'
+import { thumbImages } from './toyMeta.js'
 export function createRenderer(canvas) {
   const makePockets = bindPockets(THREE)
   const makeChunks = bindChunks(THREE)
@@ -366,16 +367,11 @@ export function createRenderer(canvas) {
     // The browser can start playing while the optional prize models are in flight.
     const jobs = [
       loadToy(toys[firstItem].id, ''),
-      image('table', false),
       image('garnishes'),
       image('film'),
       image('liner'),
-      // 新款式/改版款式的专属缩略图（不占 10x10 图集格子）
-      image('sweetpotato_thumb', false),
-      image('tanghulu_thumb', false),
-      image('berry_thumb', false),
-      image('melon_thumb', false),
-      image('melonpan_thumb', false),
+      // 当前 5 款的专属缩略图（由 toyMeta.js 注册）
+      ...thumbImages.map((key) => image(key, false)),
     ]
     await Promise.all(jobs)
   }

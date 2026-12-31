@@ -11,18 +11,11 @@ Outputs (compatible with the existing moldSurface/fracture/drape pipeline):
 """
 import math, os, random, struct
 from PIL import Image, ImageDraw, ImageFilter
+from foodlib import ROOT, S, SS, R, clamp, smoothstep, mix, px, py, write_bin
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LX, RY, EXP, ZS = 0.44, 0.205, 0.72, 0.78
 
 
-def clamp(v, a=0.0, b=1.0):
-    return a if v < a else b if v > b else v
-
-
-def smoothstep(e0, e1, x):
-    t = clamp((x - e0) / (e1 - e0))
-    return t * t * (3 - 2 * t)
 
 
 def radius(x):
@@ -120,21 +113,6 @@ def burst_verts(v0):
     return out
 
 
-def write_bin(path, verts, tris):
-    n, ni = len(verts), len(tris) * 3
-    buf = bytearray()
-    buf += struct.pack('<II', n, ni)
-    for x, y, z in verts:
-        for v in (x, y, z):
-            buf += struct.pack('<h', max(-32767, min(32767, int(round(v * 32767)))))
-    for tri in tris:
-        for k in tri:
-            buf += struct.pack('<H', k)
-    with open(path, 'wb') as f:
-        f.write(buf)
-    print('model', os.path.relpath(path, ROOT), 'verts', n, 'tris', len(tris), 'bytes', len(buf))
-
-
 # ---------------------------------------------------------------- spans
 def build_spans():
     rows = []
@@ -164,17 +142,8 @@ def build_spans():
 
 
 # ---------------------------------------------------------------- drawing
-S = 512
-SS = 2
-R = S * SS
 
 
-def px(x):
-    return (x + 0.5) * R
-
-
-def py(y):
-    return (y + 0.5) * R
 
 
 def silhouette_points(step=0.0025, scale_x=1.0, scale_y=1.0):
@@ -189,10 +158,6 @@ def silhouette_points(step=0.0025, scale_x=1.0, scale_y=1.0):
         x -= step
     return pts
 
-
-def mix(a, b, t):
-    t = clamp(t)
-    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
 
 
 def base_pixels():

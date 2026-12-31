@@ -1,10 +1,14 @@
 import { validRecipe } from './archive.js'
-import { freshRecipe, toys } from './catalog.js'
+import { freshRecipe } from './catalog.js'
 
 // One header with mixed-radix choices and a count, then exact 0.001 positions.
 // Keep the radices and order stable for codes copied between versions.
 const fields = ['shape', 'tint', 'shell', 'rule', 'juice', 'thread', 'wrap', 'star']
-const widths = [toys.length, 4, 3, 4, 3, 3, 3, 4]
+// 固定 shape 基数，避免后续新增款式导致历史配方码失效；
+// 早期版本按 100 编码，解码时做兼容回退。
+const SHAPE_RADIX = 102
+const LEGACY_SHAPE_RADIX = 100
+const widths = [SHAPE_RADIX, 4, 3, 4, 3, 3, 3, 4]
 const pad = (n, w) => ('0000000' + n).slice(-w)
 const check = (s) =>
   String((10 - (s.split('').reduce((v, n, i) => v + Number(n) * (i % 2 ? 3 : 1), 0) % 10)) % 10)
@@ -21,22 +25,13 @@ export function encodeRecipe(r) {
   }
   return s + check(s)
 }
-export function decodeRecipe(code) {
-  if (
-    typeof code !== 'string' ||
-    code.length < 8 ||
-    code.length > codeLimit ||
-    !/^[0-9]+$/.test(code) ||
-    check(code.slice(0, -1)) !== code.slice(-1)
-  )
-    return null
+function unpackRecipe(value, code, shapeRadix) {
+  const radix = [shapeRadix, 4, 3, 4, 3, 3, 3, 4]
   const r = freshRecipe()
-  let v = Number(code.slice(0, 7))
-  if (code.length !== 8 + (v % 17) * 7) return null
-  v = Math.floor(v / 17)
+  let v = value
   for (let i = fields.length - 1; i >= 0; i--) {
-    r[fields[i]] = v % widths[i]
-    v = Math.floor(v / widths[i])
+    r[fields[i]] = v % radix[i]
+    v = Math.floor(v / radix[i])
   }
   if (v !== 0) return null
   for (let i = 7; i < code.length - 1; i += 7) {
@@ -48,6 +43,20 @@ export function decodeRecipe(code) {
     ])
   }
   return validRecipe(r) ? r : null
+}
+export function decodeRecipe(code) {
+  if (
+    typeof code !== 'string' ||
+    code.length < 8 ||
+    code.length > codeLimit ||
+    !/^[0-9]+$/.test(code) ||
+    check(code.slice(0, -1)) !== code.slice(-1)
+  )
+    return null
+  let v = Number(code.slice(0, 7))
+  if (code.length !== 8 + (v % 17) * 7) return null
+  v = Math.floor(v / 17)
+  return unpackRecipe(v, code, SHAPE_RADIX) || unpackRecipe(v, code, LEGACY_SHAPE_RADIX)
 }
 export function fmtCode(s) {
   return s.replace(/(.{4})(?=.)/g, '$1 ')

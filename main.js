@@ -63,10 +63,9 @@ function placeholder(toy) {
   ui.decor(L)
   ui.header({ soundOn: true, vibOn: true }, L.topY + 26)
   if (!failed && view.images.first && (!toy || toy.item === firstItem)) {
-    // first.png 底部自带旧版开关，只取上方袋体区域
-    const size = Math.min(L.bagSize, 280)
-    const hh = size * 0.84
-    ui.c.drawImage(view.images.first, 0, 0, 512, 430, 160 - size / 2, L.cy - hh / 2, size, hh)
+    // 与真实袋框同尺寸同位置，避免占位帧切到真实渲染时跳动
+    const size = L.bagSize
+    ui.c.drawImage(view.images.first, 160 - size / 2, L.cy - size / 2, size, size)
     ui.bagToggle(L.topY + 54, true)
     ui.nav({ items: regular, current: firstItem, y: L.navY, resetId: 'again' })
     ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY, { hand: true })
@@ -144,7 +143,7 @@ function invalidate(immediate = false) {
 function schedule() {
   if (!paused && !disposed && !lost && frame === null) frame = requestAnimationFrame(tick)
 }
-let drawnShadow, drawnBars, drawnGrade, atlasJob, paperKey, warmJob, warmed
+let drawnShadow, drawnBars, drawnGrade, paperKey, warmJob, warmed
 function prepareToy(toy) {
   if (!toy || toy.wear.cells || warmed === toy.wear || toy.hand || warmJob != null) return
   warmJob = setTimeout(() => {
@@ -251,11 +250,6 @@ function fetchDetail() {
       if (disposed) return
       mountPack = m.mount
       detail = m.createDetail(game, ui)
-      // 提前载入图鉴缩略图，底部导航选款立即可用
-      view
-        .atlas()
-        .then(() => invalidate(true))
-        .catch((e) => console.warn('缩略图加载失败', e))
       if (pendingNext) {
         game.next()
         pendingNext = false
@@ -353,15 +347,6 @@ function pointer(e) {
   if (active.input(type, at, e.pointerId ?? 0) === true) {
     schedule()
     return
-  }
-  if (active === detail && active.listOffset != null && !view.images.catalog && !atlasJob) {
-    atlasJob = view
-      .atlas()
-      .then(() => invalidate(true))
-      .catch((e) => {
-        atlasJob = null
-        console.warn('缩略图加载失败', e)
-      })
   }
   invalidate(type !== 'move')
 }

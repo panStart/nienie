@@ -1,4 +1,5 @@
 import { safeBox } from './safe.js'
+import { thumbForItem } from './toyMeta.js'
 
 // 奶油烘焙风格（对齐参考项目 vc_nienie）：格子桌布 + 顶部品牌/圆钮 + 主体居中 + 底部缩略图导航。
 const palettes = [
@@ -12,18 +13,12 @@ const palettes = [
 const TILT = (-6 * Math.PI) / 180
 const COS_T = Math.cos(TILT)
 const SIN_T = Math.sin(TILT)
-const THUMB_KEYS = {
-  12: 'berry_thumb',
-  16: 'melon_thumb',
-  80: 'melonpan_thumb',
-  100: 'sweetpotato_thumb',
-  101: 'tanghulu_thumb',
-}
 
 export function makePaper(view) {
   const paper = view.paper
   let c = view.context2d,
-    list = null
+    list = null,
+    listSurface = null
   let font = 'sans-serif',
     scale = 1,
     box,
@@ -39,7 +34,9 @@ export function makePaper(view) {
     H = 600,
     safeTop = 0,
     safeBottom = 600,
-    helpOpen = false
+    helpOpen = false,
+    bgCache = null,
+    bgKey = ''
 
   function layout(width, height, snap, scene) {
     w = width
@@ -67,6 +64,28 @@ export function makePaper(view) {
     c.arcTo(x, y + height, x, y, r)
     c.arcTo(x, y, x + width, y, r)
     c.closePath()
+  }
+
+  // 抖音容器 2D 上下文不支持 clip()：用内缩下半圆角描边替代裁剪后的大圆弧高光
+  function lowerRim(x, y, width, height, color, lw = 2, inset = 1.4) {
+    const r = Math.max(0, height / 2 - inset)
+    const l = x + inset,
+      rt = x + width - inset,
+      b = y + height - inset,
+      mid = y + height / 2
+    c.save()
+    c.strokeStyle = color
+    c.lineWidth = lw
+    c.lineCap = 'round'
+    c.beginPath()
+    c.moveTo(l, mid)
+    c.lineTo(l, b - r)
+    c.arcTo(l, b, l + r, b, r)
+    c.lineTo(rt - r, b)
+    c.arcTo(rt, b, rt, b - r, r)
+    c.lineTo(rt, mid)
+    c.stroke()
+    c.restore()
   }
 
   function rect(x, y, width, height, r, fill, stroke, lw = 1) {
@@ -279,6 +298,31 @@ export function makePaper(view) {
   }
 
   // ---------- 背景 ----------
+  function paintBackground(pal, g) {
+    g.setTransform(paper.width / w, 0, 0, paper.height / h, 0, 0)
+    g.globalAlpha = 1
+    g.fillStyle = pal[0]
+    g.fillRect(0, 0, w, h)
+    // 格子桌布：两组半透明方格错位叠加（对齐参考项目 body 背景）
+    const grid = Math.max(24, Math.min(68, w * 0.085))
+    g.fillStyle = 'rgba(255,202,117,0.188)'
+    for (let row = 0; row * grid < h; row += 2) g.fillRect(0, row * grid, w, grid)
+    for (let col = 0; col * grid < w; col += 2) g.fillRect(col * grid, 0, grid, h)
+    // 中央奶油柔光
+    g.save()
+    g.translate(w * 0.5, h * 0.44)
+    g.scale(w * 0.53, h * 0.68)
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 1)
+    glow.addColorStop(0, '#fff6dd')
+    glow.addColorStop(0.08, '#fff6dd')
+    glow.addColorStop(0.53, '#fff4dbbb')
+    glow.addColorStop(1, '#fff4db00')
+    g.fillStyle = glow
+    g.fillRect(-3, -3, 6, 6)
+    g.restore()
+    g.globalAlpha = 1
+  }
+
   function begin(theme) {
     list = null
     view.hideRows?.()
@@ -287,35 +331,19 @@ export function makePaper(view) {
     hot = pal[3]
     buttons = []
     loc = null
+    // 静态格子背景只在尺寸/主题变化时重绘一次，其余帧直接贴图
+    const key = w + ',' + h + ',' + theme + ',' + paper.width + ',' + paper.height
+    if (!bgCache) bgCache = document.createElement('canvas')
+    if (key !== bgKey) {
+      bgCache.width = paper.width
+      bgCache.height = paper.height
+      paintBackground(pal, bgCache.getContext('2d'))
+      bgKey = key
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.globalAlpha = 1
+    c.drawImage(bgCache, 0, 0)
     c.setTransform(paper.width / w, 0, 0, paper.height / h, 0, 0)
-    c.globalAlpha = 1
-    c.fillStyle = pal[0]
-    c.fillRect(0, 0, w, h)
-    // 格子桌布：两组半透明方格错位叠加（对齐参考项目 body 背景）
-    const grid = Math.max(24, Math.min(68, w * 0.085))
-    c.fillStyle = 'rgba(255,202,117,0.188)'
-    for (let row = 0; row * grid < h; row += 2) c.fillRect(0, row * grid, w, grid)
-    for (let col = 0; col * grid < w; col += 2) c.fillRect(col * grid, 0, grid, h)
-    // 中央奶油柔光
-    c.save()
-    c.translate(w * 0.5, h * 0.44)
-    c.scale(w * 0.53, h * 0.68)
-    const glow = c.createRadialGradient(0, 0, 0, 0, 0, 1)
-    glow.addColorStop(0, '#fff6dd')
-    glow.addColorStop(0.08, '#fff6dd')
-    glow.addColorStop(0.53, '#fff4dbbb')
-    glow.addColorStop(1, '#fff4db00')
-    c.fillStyle = glow
-    c.fillRect(-3, -3, 6, 6)
-    c.restore()
-    c.globalAlpha = 1
-    c.fillStyle = ink
-    const edge = c.createLinearGradient(0, 0, 0, Math.max(top, 1))
-    edge.addColorStop(0, ink + '68')
-    edge.addColorStop(0.59, ink + '39')
-    edge.addColorStop(1, ink + '00')
-    c.fillStyle = edge
-    c.fillRect(0, 0, w, top)
     c.translate(left, top)
     c.scale(scale, scale)
   }
@@ -613,61 +641,6 @@ export function makePaper(view) {
     hit('album', cx - r, cy - r, r * 2, r * 2)
   }
 
-  function titleChip(name, meta, index, total, y) {
-    const hasCount = Number.isFinite(total) && total > 0,
-      hasMeta = !!meta
-    // 量取宽度
-    c.font = '800 15px ' + font
-    const tw = c.measureText(name).width
-    let mw = 0,
-      cw = 0
-    if (hasMeta) {
-      c.font = '700 11px ' + font
-      mw = c.measureText(meta).width
-    }
-    const countText = hasCount
-      ? String((index || 0) + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0')
-      : ''
-    if (hasCount) {
-      c.font = '700 11px ' + font
-      cw = c.measureText(countText).width
-    }
-    const padX = 12,
-      gapMeta = 6,
-      gapCount = 9
-    let width = padX * 2 + tw
-    if (hasMeta) width += gapMeta + mw + 8
-    if (hasCount) width += gapCount + cw
-    width = Math.min(width, 306)
-    const height = 25,
-      x = 160 - width / 2,
-      ty = y - height / 2
-    rect(x, ty + 2, width, height, height / 2, '#d9a26a33')
-    rect(x, ty, width, height, height / 2, '#fffdf3e6', '#f0dcc0', 1)
-    let tx = x + padX
-    c.textAlign = 'left'
-    c.textBaseline = 'middle'
-    c.font = '800 15px ' + font
-    c.fillStyle = ink
-    c.fillText(name, tx, y + 0.6, tw + 1)
-    tx += tw
-    if (hasMeta) {
-      tx += gapMeta
-      c.font = '700 11px ' + font
-      c.fillStyle = '#a68a70'
-      c.fillText('·', tx, y + 0.6)
-      tx += 8
-      c.fillText(meta, tx, y + 0.6, mw + 1)
-      tx += mw
-    }
-    if (hasCount) {
-      c.font = '700 11px ' + font
-      c.fillStyle = '#a68a70'
-      c.textAlign = 'right'
-      c.fillText(countText, x + width - padX, y + 0.7, cw + 1)
-    }
-  }
-
   function brand(y) {
     c.save()
     c.translate(160, y)
@@ -795,15 +768,7 @@ export function makePaper(view) {
       half = width / 2
     rect(x, y + 2, width, height, height / 2, '#db995b55')
     rect(x, y, width, height, height / 2, '#fffdf5')
-    c.save()
-    roundPath(x, y, width, height, height / 2)
-    c.clip()
-    c.beginPath()
-    c.arc(x + width / 2, y + height + 2, width / 2, Math.PI * 1.08, Math.PI * 1.92)
-    c.strokeStyle = '#ffeac9'
-    c.lineWidth = 3
-    c.stroke()
-    c.restore()
+    lowerRim(x, y, width, height, '#ffeac9', 2.2, 1.2)
     rect(bagged ? x + half + 1.8 : x + 1.8, y + 1.8, half - 3.6, height - 3.6, (height - 3.6) / 2, '#7a4630')
     c.font = '800 10.5px ' + font
     c.textAlign = 'center'
@@ -816,7 +781,7 @@ export function makePaper(view) {
   }
 
   function thumbFor(id) {
-    const key = THUMB_KEYS[id]
+    const key = thumbForItem(id)
     return key ? view.images?.[key] : null
   }
 
@@ -825,9 +790,7 @@ export function makePaper(view) {
     c.save()
     c.translate(cx, cy)
     c.rotate(rot)
-    c.beginPath()
-    c.arc(0, 0, s / 2 + 1.2, 0, 6.284)
-    c.clip()
+    // 缩略图素材本身已保证内容落在圆形范围内（透明底），无需 clip
     const special = thumbFor(id)
     if (special) {
       c.drawImage(special, -s / 2, -s / 2, s, s)
@@ -881,16 +844,8 @@ export function makePaper(view) {
     pg.addColorStop(0, '#ffffff')
     pg.addColorStop(1, '#fffaf2')
     rect(sx, cy - pillH / 2, pillW, pillH, pillH / 2, pg)
-    // 顶部高光弧
-    c.save()
-    roundPath(sx, cy - pillH / 2, pillW, pillH, pillH / 2)
-    c.clip()
-    c.beginPath()
-    c.arc(sx + pillW / 2, cy + pillH / 2 - 2, pillW / 2 - 4, Math.PI * 1.06, Math.PI * 1.94)
-    c.strokeStyle = '#fff1dc'
-    c.lineWidth = 4
-    c.stroke()
-    c.restore()
+    // 内缘柔和阴影（内缩下半描边替代裁剪）
+    lowerRim(sx, cy - pillH / 2, pillW, pillH, '#fff1dc', 3, 1.6)
     list.forEach((id, i) => {
       const bx = sx + pad + i * (d + gap),
         by = cy - d / 2,
@@ -909,16 +864,12 @@ export function makePaper(view) {
         g.addColorStop(0, '#fffaf0')
         g.addColorStop(1, '#f4e4cf')
         disk(cx0, cy0, d / 2, g)
-        c.save()
+        // 内缩圆弧完全落在圆盘内，无需裁剪
         c.beginPath()
-        c.arc(cx0, cy0, d / 2, 0, 6.284)
-        c.clip()
-        c.beginPath()
-        c.arc(cx0, cy0 + 3, d / 2, Math.PI * 1.08, Math.PI * 1.92)
+        c.arc(cx0, cy0 + 2.2, d / 2 - 1.2, Math.PI * 1.12, Math.PI * 1.88)
         c.strokeStyle = 'rgba(206,152,96,0.32)'
-        c.lineWidth = 2.4
+        c.lineWidth = 2.2
         c.stroke()
-        c.restore()
       }
       drawThumb(id, cx0, cy0, d * (on ? 0.82 : 0.78), on ? -0.14 : 0)
       hit('open' + id, bx, by, d, d)
@@ -952,8 +903,7 @@ export function makePaper(view) {
   function tile(id, x, y, s) {
     const atlas = view.images?.catalog
     c.save()
-    roundPath(x, y, s, s, s * 0.24)
-    c.clip()
+    // 缩略图素材透明圆角范围内已含内容，直接贴图即可，无需 clip
     const special = thumbFor(id)
     if (special) {
       c.drawImage(special, x, y, s, s)
@@ -972,8 +922,9 @@ export function makePaper(view) {
         s,
       )
     } else {
+      roundPath(x, y, s, s, s * 0.24)
       c.fillStyle = '#ffe7c4'
-      c.fillRect(x, y, s, s)
+      c.fill()
       paw(x + s / 2, y + s / 2, s * 0.22, '#e0a473')
     }
     c.restore()
@@ -1175,18 +1126,28 @@ export function makePaper(view) {
     list.thumb = true
   }
 
+  // 抖音容器不支持 clip()：先画到离屏画布，再只把可视区间贴回纸面
   function clipList(start, end, fn) {
-    c.save()
-    c.beginPath()
-    c.rect(0, start, 320, end - start)
-    c.clip()
+    const height = Math.max(1, Math.ceil(end - start))
+    if (!listSurface) listSurface = document.createElement('canvas')
+    if (listSurface.width !== 640 || listSurface.height < height * 4) {
+      listSurface.width = 640
+      listSurface.height = Math.max(1344, height * 4)
+    }
+    const g = listSurface.getContext('2d')
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, 640, height * 2)
+    g.setTransform(2, 0, 0, 2, 0, -start * 2)
+    const prev = c
+    c = g
     clip = { top: start, bottom: end }
     try {
       fn()
     } finally {
       clip = null
-      c.restore()
+      c = prev
     }
+    c.drawImage(listSurface, 0, 0, 640, height * 2, 0, start, 320, height)
   }
 
   function point(x, y) {
@@ -1231,7 +1192,6 @@ export function makePaper(view) {
     subtitle: (name, y) => text(name, 160, y, 16, hot),
     header,
     albumTab,
-    titleChip,
     hintText,
     nav,
     bagToggle,
