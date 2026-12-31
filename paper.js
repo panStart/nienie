@@ -413,7 +413,7 @@ export function makePaper(view) {
     // 操作排被抬到约 70%），改按屏高贴极限：页眉中心贴宿主导航行正下方
     // （约 12.8% 屏高，logo 顶边约 10.5%，不压导航），操作排底边贴宿主
     // 「进入详情」按钮正上方（按钮顶边约 79.3% 屏高，停 78.2% 留一线）。
-    const headerY = Math.min(topY + 23, H * 0.128)
+    const headerY = Math.min(topY + 27, H * 0.136)
     const areaTop = headerY + 20
     const opsBottom = H * (detail ? 0.8 : 0.782)
     const toggleY = opsBottom - ROW_H
@@ -672,15 +672,6 @@ export function makePaper(view) {
     // 正面渐变与描边：与「下一个」/重置完全同色同渐变，三钮颜色统一
     const fg = linGrad(0, y, 0, y + height, [[0, '#ff8fab'], [1, '#ff5d81']])
     rect(x, y, width, height, rad, fg, '#ffc4d5', 1.1)
-    // 顶部高光与底部内阴影
-    c.save()
-    c.beginPath()
-    c.arc(x + rad, y + rad, rad - 3.2, Math.PI * 1.12, Math.PI * 1.72)
-    c.strokeStyle = 'rgba(255,255,255,0.95)'
-    c.lineWidth = 1.5
-    c.lineCap = 'round'
-    c.stroke()
-    c.restore()
     lowerRim(x, y, width, height, 'rgba(240,160,188,0.5)', 1.8, 1.6)
     // 选中段：凸起的深玫瑰小胶囊
     const px = bagged ? x + half + 1.6 : x + 1.6,
@@ -691,14 +682,6 @@ export function makePaper(view) {
     // 选中段只比底面深一档同色系，靠明暗区分状态，不引入新颜色
     const ag = linGrad(0, py, 0, py + ph, [[0, '#f75c84'], [1, '#ee3f6c']])
     rect(px, py, pw, ph, ph / 2, ag, 'rgba(255,255,255,0.55)', 1)
-    c.save()
-    c.beginPath()
-    c.arc(px + ph / 2, py + ph / 2, ph / 2 - 2.4, Math.PI * 1.14, Math.PI * 1.7)
-    c.strokeStyle = 'rgba(255,255,255,0.42)'
-    c.lineWidth = 1.4
-    c.lineCap = 'round'
-    c.stroke()
-    c.restore()
     c.font = '800 12.5px ' + font
     c.textAlign = 'center'
     c.textBaseline = 'middle'
