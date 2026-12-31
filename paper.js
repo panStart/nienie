@@ -1,12 +1,12 @@
 import { safeBox } from './safe.js'
 
-// 现代简约风格：简洁图标 + 清晰布局 + 现代配色
+// 奶油烘焙风格：统一线描图标 + 分段开关 + 主体突出
 const palettes = [
-  ['#fff1ce', '#ffe8b3', '#ffd89a', '#ff9a3c', '#333333'],
-  ['#fff1ce', '#ffe8b3', '#ffd89a', '#ff9a3c', '#333333'],
-  ['#fff1ce', '#ffe8b3', '#ffd89a', '#ff9a3c', '#333333'],
-  ['#fff1ce', '#ffe8b3', '#ffd89a', '#ff9a3c', '#333333'],
-  ['#fff1ce', '#ffe8b3', '#ffd89a', '#ff9a3c', '#333333'],
+  ['#fdf6ec', '#f8ecd9', '#f2e0c8', '#ef7d1a', '#4a2418'],
+  ['#fdf6ec', '#f8ecd9', '#f2e0c8', '#ef7d1a', '#4a2418'],
+  ['#fdf6ec', '#f8ecd9', '#f2e0c8', '#ef7d1a', '#4a2418'],
+  ['#fdf6ec', '#f8ecd9', '#f2e0c8', '#ef7d1a', '#4a2418'],
+  ['#fdf6ec', '#f8ecd9', '#f2e0c8', '#ef7d1a', '#4a2418'],
 ]
 
 export function makePaper(view) {
@@ -78,33 +78,39 @@ export function makePaper(view) {
   function button(id, name, x, y, bw, bh, style = 'light', icon = '') {
     const dark = style === 'bold',
       accent = style === 'accent',
-      selected = style === 'selected'
-    const fill = dark ? hot : accent ? hot : selected ? '#bfe8cf' : '#ffffff'
+      lit = style === 'selected'
+    const fill = dark ? hot : accent ? hot : lit ? '#bfe8cf' : '#ffffff'
     const col = dark || accent ? '#fffdf5' : ink,
       r = Math.min(bh * 0.51, 22)
-
-    rect(x, y, bw, bh, r, dark || accent ? '#f0f0f0' : '#ffffff', col, 1.4)
-
+    rect(x, y + 3, bw, bh, r, dark || accent ? '#b34a0855' : '#8a5a3326')
+    rect(x, y, bw, bh, r, fill, lit ? ink : dark || accent ? null : ink, lit ? 1.6 : 1.4)
     const size = bh < 37 ? 14 : bw < 95 ? 16 : bh >= 46 ? 18 : 17
     if (icon) {
-      const ox = x + bw / 2,
-        oy = y + bh * 0.5
-      if (icon === 'heart') drawHeart(ox, oy, 8, col)
-      if (icon === 'spark') drawSpark(ox, oy, 9, col)
-      if (icon === 'paw') drawPaw(ox, oy, 8, col)
-      if (icon === 'reset') drawReset(ox, oy, col)
-      if (icon === 'next') drawNext(ox, oy, col)
-      if (icon === 'up') drawUp(ox, oy, col)
+      const ox =
+          x + bw / 2 - ((name.length - (name.match(/[0-9 /]/g) || []).length * 0.5) * size) / 2 - 8,
+        oy = y + bh * 0.51
+      if (icon === 'heart') heart(ox, oy, 8, col)
+      if (icon === 'spark') spark(ox, oy, 9, col, 0.24)
+      if (icon === 'paw') paw(ox, oy, 8, col)
+      if (icon === 'reset') {
+        c.beginPath(); c.arc(ox, oy, 7, -0.4, 4.6); c.strokeStyle = col; c.lineWidth = 2; c.lineCap = 'round'; c.stroke()
+        line(ox + 7, oy - 6, ox + 7, oy - 1, col, 2); line(ox + 7, oy - 6, ox + 2, oy - 6, col, 2)
+      }
+      if (icon === 'next') { line(ox - 3, oy - 5, ox + 3, oy, col, 2); line(ox + 3, oy, ox - 3, oy + 5, col, 2) }
+      if (icon === 'up') {
+        line(ox - 5, oy + 2, ox, oy - 3, col)
+        line(ox, oy - 3, ox + 5, oy + 2, col)
+      }
     }
     text(
       name,
-      x + bw / 2,
-      y + bh * 0.5,
+      x + bw / 2 + (icon ? 10 : 0),
+      y + bh * 0.49,
       size,
       col,
       'center',
-      500,
-      bw - 10,
+      700,
+      bw - (icon ? 30 : 7),
     )
     hit(id, x, y, bw, bh)
   }
@@ -288,26 +294,87 @@ export function makePaper(view) {
   }
 
   function header({ index, total, soundOn, vibOn, albumId = 'album' }, cy = 36) {
-    // 图鉴按钮
-    button(albumId, '图鉴', 34, cy - 20, 48, 48, 'light', 'paw')
-
-    // 索引显示
+    // v35 页眉：左图鉴圆钮+编号，右声音/震动圆钮（对标参考图）
+    function circleBtn(id, cx, cy, r, label, drawIcon, on = true) {
+      disk(cx, cy + 2, r, '#8a5a3322')
+      disk(cx, cy, r, '#fffdf8')
+      c.beginPath()
+      c.arc(cx, cy, r, 0, 6.284)
+      c.strokeStyle = ink
+      c.lineWidth = 1.4
+      c.stroke()
+      drawIcon(cx, cy - 4, on ? ink : '#b09a86')
+      text(label, cx, cy + r - 9, 11, on ? ink : '#b09a86', 'center', 700, r * 2)
+      if (id) hit(id, cx - r, cy - r, r * 2, r * 2)
+    }
+    circleBtn(albumId, 34, cy, 24, '图鉴', (x, y, col) => {
+      // 打开的书：两页 + 中缝，统一 1.8 线宽
+      c.beginPath(); c.moveTo(x, y - 7); c.quadraticCurveTo(x - 5, y - 9, x - 9, y - 7)
+      c.lineTo(x - 9, y + 6); c.quadraticCurveTo(x - 5, y + 4, x, y + 6)
+      c.quadraticCurveTo(x + 5, y + 4, x + 9, y + 6); c.lineTo(x + 9, y - 7)
+      c.quadraticCurveTo(x + 5, y - 9, x, y - 7); c.closePath()
+      c.strokeStyle = col; c.lineWidth = 1.8; c.lineJoin = 'round'; c.stroke()
+      line(x, y - 7, x, y + 6, col, 1.8)
+    })
     text(
       String(index + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0'),
       74,
-      cy,
+      cy + 1,
       17,
       ink,
       'left',
-      500,
+      700,
       80,
     )
-
-    // 声音按钮
-    button('mute', soundOn ? '声音开' : '声音关', 242, cy - 20, 48, 48, 'light', 'heart')
-
-    // 震动按钮
-    button('vibration', vibOn ? '震动开' : '震动关', 292, cy - 20, 48, 48, 'light', 'spark')
+    circleBtn(
+      'mute',
+      242,
+      cy,
+      23,
+      '声音',
+      (x, y, col) => {
+        c.beginPath()
+        c.moveTo(x - 8, y - 3)
+        c.lineTo(x - 5, y - 3)
+        c.lineTo(x, y - 8)
+        c.lineTo(x, y + 8)
+        c.lineTo(x - 5, y + 3)
+        c.lineTo(x - 8, y + 3)
+        c.closePath()
+        c.fillStyle = col
+        c.fill()
+        if (soundOn)
+          for (const r of [4, 8]) {
+            c.beginPath()
+            c.arc(x, y, r, -0.82, 0.82)
+            c.strokeStyle = col
+            c.lineWidth = 1.8
+            c.stroke()
+          }
+        else {
+          line(x + 3, y - 3, x + 8, y + 3, col, 1.8)
+          line(x + 3, y + 3, x + 8, y - 3, col, 1.8)
+        }
+      },
+      soundOn,
+    )
+    circleBtn(
+      'vibration',
+      292,
+      cy,
+      23,
+      '震动',
+      (x, y, col) => {
+        rect(x - 4, y - 8, 8, 15, 2, '#ffffff00', col, 1.8)
+        if (vibOn)
+          for (const k of [-1, 1]) {
+            line(x + 7 * k, y - 4, x + 7 * k, y + 4, col, 1.8)
+            line(x + 10 * k, y - 2, x + 10 * k, y + 2, col, 1.5)
+          }
+        else line(x - 8, y + 8, x + 8, y - 8, col, 2)
+      },
+      vibOn,
+    )
   }
 
   function subtitle(name, y) {
@@ -315,11 +382,13 @@ export function makePaper(view) {
   }
 
   function bagToggle(y, bagged) {
+    // A3 分段开关：选中半边深棕底白字，未选中透明深棕字，滑块不遮字
     const x = 78, w = 164, h = 40, half = w / 2
-    rect(x, y, w, h, 20, '#f0f0f0', '#ddd', 1)
-    rect(bagged ? x + half : x, y, half, h, 20, bagged ? '#ff9a3c' : '#e0e0e0', null, 0)
-    text('去袋', x + half / 2, y + h / 2, 16, bagged ? '#fff' : '#666', 'center', 500, 60)
-    text('装袋', x + half + half / 2, y + h / 2, 16, bagged ? '#666' : '#fff', 'center', 500, 60)
+    rect(x, y + 2, w, h, 20, '#8a5a3322')
+    rect(x, y, w, h, 20, '#fffdf8', '#d8c3a8', 1.2)
+    rect(bagged ? x + half + 3 : x + 3, y + 3, half - 6, h - 6, 17, '#4a2418')
+    text('去袋', x + half / 2, y + h / 2 + 1, 16, bagged ? '#a68a70' : '#fffdf5', 'center', 700, 60)
+    text('装袋', x + half + half / 2, y + h / 2 + 1, 16, bagged ? '#fffdf5' : '#a68a70', 'center', 700, 60)
     hit('wrap', x, y, w, h)
   }
 
