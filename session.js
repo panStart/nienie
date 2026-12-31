@@ -38,7 +38,7 @@ export function createSession(
     const elapsed = clock() - lastBuzz
     const big = kind === 'burst'
     // 材质震动分档: 红薯揉动低频绵密(间隔短), 菠萝包沙沙细震, 硬脆款单次强震
-    const rubGap = current?.item === 100 ? 130 : current?.item === 80 ? 170 : 260
+    const rubGap = current?.item === 100 ? 130 : current?.item === 80 || current?.item === 102 ? 170 : 260
     if (!big && kind !== 'enabled' && elapsed < (kind === 'rub' ? rubGap : 105)) return
     if (big && current?.gesture === '揉开' && elapsed < 260) return
     lastBuzz = clock()

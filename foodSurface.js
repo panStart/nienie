@@ -73,12 +73,20 @@ void foodFinish(inout vec3 tint,inout vec3 n,inout float gloss,inout float rough
    tint*=1.-.29*crumb;
    relief=relief*(1.-.76*butter)-.23*crumb;
    gloss=.037+.31*butter;rough=.53-.37*butter;transmission=0.;scatter=.057;
- }else{
+ }else if(food<5.5){
    float grit=kernel(warp*29.,.22)*fresh;
    tint=mix(vec3(.56,.044,.032),vec3(.997,.397,.217),.13+.47*pulp+.28*patchiness+.12*grit);
    tint=mix(tint,vec3(.96,.57,.316),.34*crystal);
    relief=relief*(.53+.47*fresh)+.19*grit;
    gloss=.067+.058*work;rough=.405-.103*work;transmission=.008;scatter=.055;
+ }else{
+   // 香甜奶浆：奶白黏稠，揉开后更润，带少量金黄酥屑
+   wet=smoothstep(.34,.78,patchiness+.16*work);
+   float crumb=kernel(warp*31.,.16)*fresh;
+   tint=mix(vec3(1.,.94,.82),vec3(1.,.985,.93),.3+.55*pulp+.2*patchiness);
+   tint=mix(tint,vec3(.94,.68,.30),.5*crumb);
+   relief=relief*(.42+.58*fresh)-.12*crumb;
+   gloss=.16+.26*wet;rough=.34-.18*wet;transmission=.02+.05*wet;scatter=.09;
  }
  vec2 slope=vec2(dFdx(relief),dFdy(relief));
  vec2 span=max(vec2(.006),vec2(length(dFdx(local)),length(dFdy(local))));

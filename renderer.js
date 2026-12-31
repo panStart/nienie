@@ -443,7 +443,7 @@ export function createRenderer(canvas) {
       image('film'),
       image('liner'),
       image('background', false),
-      // 当前 5 款的专属缩略图（由 toyMeta.js 注册）
+      // 当前 6 款的专属缩略图（由 toyMeta.js 注册）
       ...thumbImages.map((key) => image(key, false)),
     ]
     await Promise.all(jobs)
@@ -499,25 +499,25 @@ export function createRenderer(canvas) {
         renderer.setRenderTarget(null)
       }
     }
-    // 只切换中间样本区：旧实现把整页（背景/页眉/按钮/提示）截图成两张
-    // 全屏卡片一起滑动，所以点「下一个」像整个页面在换。现在先静止画
-    // 一遍当前页作底（页眉/按钮/背景/提示全程不动），再用 scissor 把
-    // 过渡裁剪在中间袋子区内：新样本在区内淡入并轻微滑入，旧样本淡出
-    // 滑出。两张卡片背景对齐，淡入淡出不会露出矩形边。
+    // 只切换中间样本区：先静止画一遍当前页作底（页眉/按钮/背景/提示
+    // 全程不动），再用 scissor 把过渡裁剪在中间袋子区内纯交叉淡入淡出。
+    // 不做平移：整页卡片一旦移动，裁剪区内背景格纹与区外错位，肉眼
+    // 就是整页在抖；两张卡片背景完全对齐时淡入淡出无边、无抖。
     const L = ui.playLayout()
     const topFrac = Math.max(0, L.areaTop / ui.H)
     const bottomFrac = Math.min(1, (L.hintY - 10) / ui.H)
     const regionH = Math.max(0.1, bottomFrac - topFrac)
     const progress = Math.min(1, Math.abs(offset))
-    const dir = Math.sign(offset) || 1
     pages[0].mesh.position.y = 0
     pages[0].mesh.material.uniforms.opacity.value = 1
     pages[1].mesh.visible = false
     renderer.render(layer, camera)
     pages[1].mesh.visible = true
-    pages[0].mesh.position.y = -dir * progress * 0.06
-    pages[1].mesh.position.y = dir * (1 - progress) * 0.06
-    pages[1].mesh.material.uniforms.opacity.value = progress
+    pages[0].mesh.position.y = 0
+    pages[1].mesh.position.y = 0
+    // smoothstep 让淡入两端速度为零，起止都不跳
+    pages[1].mesh.material.uniforms.opacity.value =
+      progress * progress * (3 - 2 * progress)
     renderer.setScissorTest(true)
     renderer.setScissor(0, h * (1 - bottomFrac), w, h * regionH)
     renderer.render(layer, camera)

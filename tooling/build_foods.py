@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""统一生成当前 5 款捏捏的程序化资产（网格 / 皮肤 / 缩略图 / 命中轮廓 / 模具）。
+"""统一生成当前 6 款捏捏的程序化资产（网格 / 皮肤 / 缩略图 / 命中轮廓 / 模具）。
 
 用法:
     python3 tooling/build_foods.py --all
-    python3 tooling/build_foods.py --only sweetpotato,melon,berry,melonpan,tanghulu
+    python3 tooling/build_foods.py --only sweetpotato,melon,berry,melonpan,tanghulu,friedmilk
 
 依赖: Pillow（pip install pillow）。全部随机数均已固定种子，可重复生成相同资产。
 注意: foodSpans.js / tanghuluMold.js 仅在四款 foods 同时生成（--all）时重写。
@@ -12,7 +12,7 @@ import argparse, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-ALL = ['sweetpotato', 'melon', 'berry', 'melonpan', 'tanghulu']
+ALL = ['sweetpotato', 'melon', 'berry', 'melonpan', 'tanghulu', 'friedmilk']
 FOODS = ['melon', 'berry', 'melonpan', 'tanghulu']
 
 
@@ -34,6 +34,10 @@ def main():
     if 'sweetpotato' in selected:
         import make_sweetpotato
         make_sweetpotato.main()
+
+    if 'friedmilk' in selected:
+        import make_friedmilk
+        make_friedmilk.main()
 
     foods = [n for n in selected if n in FOODS]
     if foods:

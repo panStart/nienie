@@ -250,7 +250,7 @@ function fetchDetail() {
       if (disposed) return
       mountPack = m.mount
       detail = m.createDetail(game, ui)
-      // 预载 5 款模型/分包，首页点缩略图（尤其糖葫芦）立刻能切换
+      // 预载 6 款模型/分包，首页点缩略图（尤其糖葫芦）立刻能切换
       for (const id of regular) if (id !== firstItem) cache.get(id).catch(() => {})
       if (pendingNext) {
         game.next()

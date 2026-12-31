@@ -242,7 +242,7 @@ export function resolve(i, recipe, f, orig) {
     volume,
     packing,
   })
-  // 首发 5 款按真实食物材质分档（仅默认配方，不影响自定义手感）：
+  // 首发 6 款按真实食物材质分档（仅默认配方，不影响自定义手感）：
   // 红薯是黏沙薯泥，西瓜是多汁冰粒，草莓是糖浆脆壳，
   // 菠萝包是酥渣裹黄油膜，糖葫芦是硬糖衣崩脆后露山楂肉。
   // dragLoss 越低速度衰减越快（越黏滞）；glide 越高越容易滑开；
@@ -288,6 +288,14 @@ export function resolve(i, recipe, f, orig) {
         glide: 0.88, stretch: 1.7, thread: 0.9, count: 68, radius: 0.038,
         cover: 0.72, spread: 0.22, drag: 11, resistance: 1.65, shatter: 10,
         fold: 0.82, jet: 0.92, tail: 'crackle',
+      },
+      // 脆皮炸牛奶：金黄酥壳先掰碎，里面香甜奶浆黏稠慢流、能短拉丝。
+      102: {
+        water: 0.06, slush: 0.5, grains: 0.55, cohesion: 0.72, solids: 0.7,
+        plastic: 0.78, rebound: 0.01, yieldRate: 0.34, dragLoss: 0.52,
+        glide: 0.72, stretch: 1.9, thread: 0.85, count: 76, radius: 0.037,
+        cover: 0.62, spread: 0.2, drag: 12, resistance: 1.05, shatter: 7,
+        fold: 0.95, jet: 0.78, tail: 'melt',
       },
     }[i]
     if (materialFeel) Object.assign(resolved, materialFeel)

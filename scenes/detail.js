@@ -45,12 +45,13 @@ function status(t, now) {
     if (t.item === 12) return '敲碎糖衣，听它崩开'
     if (t.item === 100) return '按住薯皮，捏开流蜜'
     if (t.item === 101) return '敲开糖衣，听它裂开'
+    if (t.item === 102) return '掰开酥皮，捏出奶浆'
     return '轻点酥皮，听它裂开'
   }
   const { hand: h, wear, stage } = t
   if (!t.recipe && stage === 2 && t.tear.pool.age < 0.76 && !h)
     return (
-      { 100: '流蜜啦', 16: '冰沙涌出来啦', 12: '糖壳崩开啦', 80: '黄油化开啦', 101: '糖壳崩开啦', 20: '桃汽涌出来了' }[
+      { 100: '流蜜啦', 16: '冰沙涌出来啦', 12: '糖壳崩开啦', 80: '黄油化开啦', 101: '糖壳崩开啦', 102: '奶浆涌出来啦', 20: '桃汽涌出来了' }[
         t.item
       ] || '爆浆了'
     )
@@ -73,7 +74,7 @@ function status(t, now) {
         揉开: '揉开了',
         敲开: '敲开了',
       }[t.gesture] || '爆浆了'
-    ) + ([80, 101].includes(t.item) ? '，接着碾碎片' : '，接着揉')
+    ) + ([80, 101, 102].includes(t.item) ? '，接着碾碎片' : '，接着揉')
   }
   return '接着捏'
 }

@@ -173,7 +173,7 @@ export function makeSound(host = dy) {
       if (name === 'jam') {
         const carbon = p.core === 'soda'
         const ice = !p.mode && (id === 54 || id === 60 || p.core === 'ice')
-        // 首发 5 款破壳尾音按材质分档：红薯黏泥闷响、西瓜汁水、
+        // 首发 6 款破壳尾音按材质分档：红薯黏泥闷响、西瓜汁水、
         // 草莓糖浆爆浆、菠萝包酥渣、糖葫芦硬糖脆响。
         const materialTail = {
           100: ['melt', 0.52, 260],
@@ -181,6 +181,7 @@ export function makeSound(host = dy) {
           12: ['burstJuice', 0.58, 190],
           80: ['crackle', 0.68, 180],
           101: ['crackle', 0.76, 130],
+          102: ['crackle', 0.62, 170],
         }[id]
         const tail = materialTail
           ? materialTail[0]
@@ -259,6 +260,7 @@ export function makeSound(host = dy) {
       12: ['stream', 0.48],
       80: ['crackle', 0.78],
       101: ['crackle', 0.9],
+      102: ['crackle', 0.66],
     }[id]
     if (!mode && materialBed) bed(filling, materialBed[0], amp * materialBed[1])
     else bed(filling, timbres[mode], amp * (mode === 1 ? 0.91 : 0.52))

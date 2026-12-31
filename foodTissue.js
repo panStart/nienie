@@ -21,6 +21,10 @@ export const tissues = {
     surface: 5, lift: 0.48, spread: 0.16, gravity: 0.00035, support: 0.092,
     spray: 0, pool: 0.09, grip: 1.08, tear: 0.82, fiber: 0,
   },
+  friedmilk: {
+    surface: 6, lift: 0.62, spread: 0.2, gravity: 0.0003, support: 0.11,
+    spray: 0, pool: 0.16, grip: 1.05, tear: 0.8, fiber: 0.3,
+  },
 }
 
 // Tension-only strands use the original surface neighbours. They can

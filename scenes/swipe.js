@@ -38,7 +38,8 @@ export function createSwipe(game, ui, desk) {
   }
   function start(id, p, button) {
     if (error) reset()
-    prepare()
+    // 按钮从按下就按「下一个」方向预载，避免松手时换方向重建 incoming 造成闪烁
+    prepare(button ? 1 : -1)
     gesture = { id, p, button, y: p.y, at: game.clock(), v: 0, axis: '', max: 0 }
   }
   function settle(change) {
@@ -49,7 +50,7 @@ export function createSwipe(game, ui, desk) {
       from: offset,
       end,
       at: game.clock(),
-      duration: end === 0 ? 185 : Math.max(145, 285 * Math.abs(end - offset)),
+      duration: end === 0 ? 185 : Math.max(220, 340 * Math.abs(end - offset)),
     }
   }
   function handle(type, p, id) {
@@ -93,7 +94,6 @@ export function createSwipe(game, ui, desk) {
             (Math.abs(dy) > 28 && g.v * Math.sign(dy) > 0.55),
         )
       else if (g.button && g.max < 10 && ui.command(p) === 'next') {
-        prepare(1)
         offset = 0.001
         settle(true)
       } else if (!g.button && g.max < 10 && now - g.at <= 400 && p.y > 86 && p.y < ui.H - 170)
@@ -104,7 +104,8 @@ export function createSwipe(game, ui, desk) {
   function step(now) {
     if (!tween) return false
     const f = Math.min(1, Math.max(0, (now - tween.at) / tween.duration))
-    offset = tween.from + (tween.end - tween.from) * (1 - (1 - f) ** 3)
+    // smoothstep 缓动：起止速度都为零，不像 ease-out 起步猛跳一帧
+    offset = tween.from + (tween.end - tween.from) * (f * f * (3 - 2 * f))
     if (f === 1) {
       if (Math.abs(tween.end) === 1) {
         game.commitNext(plan, incoming)

@@ -224,16 +224,16 @@ export const toys = [
   ...season,
 ]
 // The original egg keeps its archive ID even as we add new shapes.
-// 当前版本仅保留 5 款主推：烤红薯 + 4 款新作（西瓜 / 草莓 / 菠萝油 / 糖葫芦）
+// 当前版本 6 款主推：烤红薯 / 西瓜 / 草莓 / 菠萝油 / 糖葫芦 / 脆皮炸牛奶
 export const firstItem = 100
-export const regular = [100, 16, 12, 80, 101]
+export const regular = [100, 16, 12, 80, 101, 102]
 export const displayTitle = (id) => toys[id].title
 export const crispClass = (id) => ([16, 12, 101].includes(id) ? '硬脆' : '酥脆')
 // v41 袋子外框统一一致（占屏宽 78%），物品在袋内按真实相对大小分档缩小，
 // 袋内留白随物品大小变化（草莓最小留白最多，西瓜片最大留白最少）。
 export const bagFrac = 0.78
 export const subjectFrac = (id) =>
-  ({ 100: 0.6, 16: 0.68, 12: 0.5, 80: 0.62, 101: 0.62 })[id] ?? 0.75
+  ({ 100: 0.6, 16: 0.68, 12: 0.5, 80: 0.62, 101: 0.62, 102: 0.6 })[id] ?? 0.75
 // Reward, anchor, tolerance, visual and gesture. Item IDs remain stable across saves.
 export const secrets = [
   ['四瓣梅花印', 0, 0.089, 0.1, 'paw', 'pearls'],
@@ -462,6 +462,7 @@ const actions = {
   47: '掰酥',
   50: '掰酥',
   56: '拉丝',
+  102: '掰酥',
 }
 export function actionFor(i) {
   if (actions[i]) return actions[i]

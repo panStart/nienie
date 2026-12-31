@@ -126,6 +126,7 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
       12: '敲碎糖衣，听它崩开',
       80: '点一点，掰开酥皮',
       101: '敲开糖衣，听它裂开',
+      102: '点一点，掰开酥壳',
     }
     const hint =
       isFirst && !userTouched && (demo === 'hint' || demo === 'cracked' || t.stage > 0)
