@@ -407,17 +407,19 @@ export function makePaper(view) {
     // 中间最大化：页眉压到安全区最上方，操作排压到宿主「进入详情」正上方，
     // 两者之间的全部纵向空间都给袋子操作区。
     const detail = curScene === 'detail'
-    const GAP = 8, TEXT = 12.5, ROW_H = 32
+    const GAP = 8, TEXT = 12.5, ROW_H = 30
     const topY = safeTop, botY = safeBottom
-    const headerY = topY + 23
-    const areaTop = topY + 44
-    // Feed 宿主「进入详情」按钮约在 78% 屏高，操作排底边停在其正上方；
-    // 详情页无此按钮，同样下压以放大中间区。
-    const opsBottom = Math.max(H * 0.62, Math.min(H * (detail ? 0.8 : 0.765), safeBottom - 6))
+    // 真机实测：宿主安全区比实际可贴边位置保守得多（页眉被压到约 17% 屏高、
+    // 操作排被抬到约 70%），改按屏高贴极限：页眉中心贴宿主导航行正下方
+    // （约 12.8% 屏高，logo 顶边约 10.5%，不压导航），操作排底边贴宿主
+    // 「进入详情」按钮正上方（按钮顶边约 79.3% 屏高，停 78.2% 留一线）。
+    const headerY = Math.min(topY + 23, H * 0.128)
+    const areaTop = headerY + 20
+    const opsBottom = H * (detail ? 0.8 : 0.782)
     const toggleY = opsBottom - ROW_H
     const hintY = toggleY - GAP - TEXT / 2
     const bagBottom = hintY - TEXT / 2 - GAP
-    const bagSize = Math.max(150, Math.min(282, (bagBottom - areaTop) / 0.92))
+    const bagSize = Math.max(150, Math.min(298, (bagBottom - areaTop) / 0.92))
     const cy = (areaTop + bagBottom) / 2
     const navY = toggleY
     const nameY = hintY
@@ -653,10 +655,9 @@ export function makePaper(view) {
     c.restore()
   }
 
-  function bagToggle(y, bagged, x = 110) {
+  function bagToggle(y, bagged, x = 110, height = 30) {
     // 模型正下方居中的装袋/去袋分段开关：底厚度 + 渐变面 + 凸起的选中胶囊
-    const width = 92,
-      height = 24,
+    const width = 96,
       half = width / 2,
       rad = height / 2
     c.save()
@@ -709,21 +710,22 @@ export function makePaper(view) {
 
   function actionRow(y, bagged, resetId = 'again') {
     // 袋子开关 + 下一个 + 重置 一排，居中偏左避宿主右侧互动列
-    const toggleW = 92, nextW = 82, resetD = 32, gap = 8, rowH = 32
+    // 三钮同高 30、同顶边同底边同基线，投影偏移一致，不再层次不齐
+    const toggleW = 96, nextW = 84, resetD = 30, gap = 8, rowH = 30
     const total = toggleW + gap + nextW + gap + resetD
     const sx = (320 - total) / 2 - 14
-    bagToggle(y + (rowH - 24) / 2, bagged, sx)
+    bagToggle(y, bagged, sx, rowH)
     // 下一个胶囊
     const nx = sx + toggleW + gap
-    rect(nx, y + 2.9, nextW, rowH - 4, (rowH - 4) / 2, '#d88ba5')
+    rect(nx, y + 2.9, nextW, rowH, rowH / 2, '#d88ba5')
     const ng = linGrad(0, y, 0, y + rowH, [[0, '#ff8fab'], [1, '#ff5d81']])
-    rect(nx, y, nextW, rowH - 4, (rowH - 4) / 2, ng, '#ffc4d5', 1.1)
+    rect(nx, y, nextW, rowH, rowH / 2, ng, '#ffc4d5', 1.1)
     c.font = '800 13px ' + font; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.fillStyle = '#fffbfc'; c.fillText('下一个', nx + nextW / 2, y + (rowH - 4) / 2 + 0.6)
+    c.fillStyle = '#fffbfc'; c.fillText('下一个', nx + nextW / 2, y + rowH / 2 + 0.6)
     hit('next', nx, y, nextW, rowH, true)
     // 重置粉圆钮
-    const rx = nx + nextW + gap + resetD / 2, cy2 = y + rowH / 2 - 2, rr = resetD / 2
-    disk(rx, cy2 + 3, rr, '#d88ba5'); disk(rx, cy2 + 1.6, rr, '#f5bfd0')
+    const rx = nx + nextW + gap + resetD / 2, cy2 = y + rowH / 2, rr = resetD / 2
+    disk(rx, cy2 + 2.9, rr, '#d88ba5'); disk(rx, cy2 + 1.5, rr, '#f5bfd0')
     const rg = linGrad(0, cy2 - rr, 0, cy2 + rr, [[0, '#ff8fab'], [1, '#ff5d81']])
     disk(rx, cy2, rr, rg); ring(rx, cy2, rr - 0.8, 'rgba(255,255,255,0.8)', 1.3)
     drawResetIcon(rx, cy2 + 0.4, '#fffaf5', 7.4, 2.7)
