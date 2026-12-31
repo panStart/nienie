@@ -101,7 +101,7 @@ const fillings = {
   sakuracake: ['草莓大福', 'mochi', 0xfff6e8, 0xc20b35, 42, 73],
   berrybar: ['脆巧莓冰', 'ice', 0xffcccf, 0x683725, 32, 95],
   jellykey: ['九味果冻', 'gel', 0xfc5888, 0x0, 0, 76],
-  sweetpotato: ['蜜薯流金', 'pulp', 0xff9a2e, 0xffe08a, 30, 82],
+  sweetpotato: ['蜜薯流金', 'pulp', 0xd95f02, 0xff8f1f, 14, 90],
   tanghulu: ['山楂果酱', 'pulp', 0xc81e2a, 0xffb07a, 26, 70],
 }
 const custom = [

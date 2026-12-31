@@ -657,17 +657,17 @@ def build_mold():
             if abs(x) > LX - 0.03:
                 continue
             Rr = radius(x)
-            if Rr <= 0.02 or abs(y - spine(x)) > 0.84 * Rr:
+            if Rr <= 0.02 or abs(y - spine(x)) > 0.93 * Rr:
                 continue
             d = math.hypot(x / (LX * 0.86), (y - spine(x)) / (RY * 0.9))
             if d < 0.32:
-                h = 5
+                h = 6
             elif d < 0.62:
-                h = 4
+                h = 5
             elif d < 0.86:
-                h = 3
+                h = 4
             else:
-                h = 2
+                h = 3
             # nearest anchor section
             sec = min(range(len(ANCHORS)), key=lambda i: (x - ANCHORS[i][0]) ** 2 + (y - ANCHORS[i][1]) ** 2)
             row_i = row + 13
@@ -675,8 +675,8 @@ def build_mold():
             ij = row_i * 25 + col_i
             code = sec * 6 + (h - 2)
             stamps.append(ij + 675 * code)
-            depth = clamp(0.105 + 0.235 * (1.0 - d) + random.uniform(-0.02, 0.02), 0.08, 0.36)
-            seam = random.uniform(0.46, 0.86)
+            depth = clamp(0.16 + 0.26 * (1.0 - d) + random.uniform(-0.015, 0.015), 0.13, 0.42)
+            seam = random.uniform(0.3, 0.62)
             ins.append((int(depth * 1024) << 8) | int(seam * 255))
     return stamps, ins
 
