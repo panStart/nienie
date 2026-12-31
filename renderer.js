@@ -25,6 +25,30 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three'
+// 参考 vc_nienie：主体（袋 + 捏捏）整体逆时针倾斜 6°，纸面坐标同步反变换。
+const TILT = (-6 * Math.PI) / 180
+const spin = { value: [Math.cos(TILT), Math.sin(TILT), 1] }
+function spinShader(params) {
+  const vs = params.vertexShader
+  if (!vs || !/\bviewport\b/.test(vs) || !/void\s+main\s*\(/.test(vs)) return params
+  const wrapped =
+    vs.replace(/void\s+main\s*\(/, 'void main0(') +
+    `
+uniform vec3 spin;
+void main(){
+  main0();
+  vec2 d=vec2((gl_Position.x-viewport.x)*spin.z,viewport.y-gl_Position.y);
+  vec2 r=vec2(d.x*spin.x-d.y*spin.y,d.x*spin.y+d.y*spin.x);
+  gl_Position.xy=vec2(viewport.x+r.x/spin.z,viewport.y-r.y);
+}`
+  return { ...params, vertexShader: wrapped, uniforms: { ...(params.uniforms || {}), spin } }
+}
+// 所有使用 viewport 的 3D 材质统一注入屏幕空间旋转；纸面 UI 材质不经过这里。
+class SpinMaterial extends ShaderMaterial {
+  constructor(params) {
+    super(spinShader(params))
+  }
+}
 const THREE = {
   WebGLRenderer,
   WebGLRenderTarget,
@@ -35,7 +59,7 @@ const THREE = {
   LinearFilter,
   Mesh,
   PlaneGeometry,
-  ShaderMaterial,
+  ShaderMaterial: SpinMaterial,
   DoubleSide,
   Vector4,
   BufferGeometry,
@@ -148,7 +172,7 @@ export function createRenderer(canvas) {
   function createObj(geometry, vertexShader, fragmentShader, values, order) {
     const uniforms = { viewport }
     for (const key in values) uniforms[key] = { value: values[key] }
-    const mat = new ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: DoubleSide })
+    const mat = new SpinMaterial({ uniforms, vertexShader, fragmentShader, side: DoubleSide })
     const mesh = new Mesh(geometry, mat)
     mesh.renderOrder = order
     mesh.matrixAutoUpdate = false
@@ -164,6 +188,89 @@ export function createRenderer(canvas) {
   const bagViewport = { value: new Vector4(0, 0, 1, -1) }
   const bag = pouch(bagViewport)
   scene.add(bag.liner, bag.mesh)
+
+  // 参考 vc_nienie 的粉色爪印爱心贴纸：贴在袋膜右下角，随主体一起倾斜。
+  function makeStickerTexture() {
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 256
+    const g = cv.getContext('2d')
+    const r = 72
+    g.translate(132, 134)
+    g.rotate(-0.05)
+    const heartPath = () => {
+      g.beginPath()
+      g.moveTo(0, r * 0.86)
+      g.bezierCurveTo(-r * 1.55, -r * 0.25, -r * 0.97, -r * 1.25, 0, -r * 0.42)
+      g.bezierCurveTo(r * 0.97, -r * 1.25, r * 1.55, -r * 0.25, 0, r * 0.86)
+      g.closePath()
+    }
+    // 白色贴纸边
+    g.save()
+    g.scale(1.18, 1.18)
+    heartPath()
+    g.fillStyle = '#fffdf8'
+    g.fill()
+    g.restore()
+    // 粉色爱心
+    heartPath()
+    const gr = g.createLinearGradient(0, -r, 0, r)
+    gr.addColorStop(0, '#ffb8c6')
+    gr.addColorStop(1, '#ff6f94')
+    g.fillStyle = gr
+    g.fill()
+    // 内侧虚线
+    g.save()
+    g.scale(0.84, 0.84)
+    heartPath()
+    g.strokeStyle = '#fff7f3'
+    g.lineWidth = 3
+    g.setLineDash([8, 6])
+    g.lineCap = 'round'
+    g.stroke()
+    g.restore()
+    // 白色爪印
+    g.fillStyle = '#fffaf5'
+    const pad = (x, y, rx, ry) => {
+      g.beginPath()
+      g.ellipse(x, y, rx, ry, 0, 0, 6.284)
+      g.fill()
+    }
+    pad(0, 24, 27, 22)
+    pad(-36, -4, 11, 13)
+    pad(-13, -24, 11, 13)
+    pad(13, -24, 11, 13)
+    pad(36, -4, 11, 13)
+    // 高光
+    g.fillStyle = 'rgba(255,255,255,0.55)'
+    g.beginPath()
+    g.ellipse(-34, -40, 16, 7, -0.55, 0, 6.284)
+    g.fill()
+    const tex = new CanvasTexture(cv)
+    tex.minFilter = LinearFilter
+    tex.magFilter = LinearFilter
+    tex.needsUpdate = true
+    return tex
+  }
+  const stickerTex = makeStickerTexture()
+  const stkOffset = { value: [0, 0] }
+  const stkSize = { value: 0.1 }
+  const stickerMat = new SpinMaterial({
+    uniforms: { viewport, map: { value: stickerTex }, stkOffset, stkSize },
+    transparent: true,
+    side: DoubleSide,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `uniform vec4 viewport; uniform vec2 stkOffset; uniform float stkSize; varying vec2 vUv;
+      void main(){ vUv=uv; gl_Position=vec4(viewport.xy+(stkOffset+position.xy*stkSize)*viewport.zw, 0.0, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv;
+      void main(){ vec4 c=texture2D(map,vUv); if(c.a<.02) discard; gl_FragColor=c; }`,
+  })
+  const stickerMesh = new Mesh(new PlaneGeometry(2, 2), stickerMat)
+  stickerMesh.renderOrder = 10
+  stickerMesh.matrixAutoUpdate = false
+  stickerMesh.frustumCulled = false
+  stickerMesh.visible = false
+  scene.add(stickerMesh)
   const bits = makeToppings(viewport)
   scene.add(bits.mesh)
   function stream(max, order) {
@@ -263,6 +370,12 @@ export function createRenderer(canvas) {
       image('garnishes'),
       image('film'),
       image('liner'),
+      // 新款式/改版款式的专属缩略图（不占 10x10 图集格子）
+      image('sweetpotato_thumb', false),
+      image('tanghulu_thumb', false),
+      image('berry_thumb', false),
+      image('melon_thumb', false),
+      image('melonpan_thumb', false),
     ]
     await Promise.all(jobs)
   }
@@ -325,7 +438,8 @@ export function createRenderer(canvas) {
     const budget = Math.sqrt(1330000 / Math.max(1, w * h))
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.max(1, budget)))
     renderer.setSize(w, h, false)
-    renderer.setClearColor(0xfcedd6)
+    spin.value[2] = w / Math.max(1, h)
+    renderer.setClearColor(0xfff0c9)
     renderer.clear()
   }
   function paint(toy, loc, t, w, h) {
@@ -336,6 +450,7 @@ export function createRenderer(canvas) {
     fragments.mesh.visible = false
     chunks.mesh.visible = false
     bag.liner.visible = bag.mesh.visible = false
+    stickerMesh.visible = false
     if (toy && loc) {
       const { stage, tear, wear, recipe, item, col } = toy,
         final = stage === 2
@@ -363,6 +478,14 @@ export function createRenderer(canvas) {
         (-bagSize * 2) / h,
       )
       const bagK = loc.size / bagSize
+      if (toy.bagged && skins.film) {
+        // 贴纸位置按袋框换算到物品 viewport 单位，右下角贴在袋膜上
+        stickerMesh.visible = true
+        const invK = 1 / Math.max(0.2, bagK)
+        stkOffset.value[0] = 0.335 * invK
+        stkOffset.value[1] = 0.255 * invK
+        stkSize.value = 0.108 * invK
+      }
       if (!final) shell.update(toy, model, t)
       if (toy.bagged) toy.deform(model.mesh)
       const elapsed = tear ? Math.max(0, t - tear.t) / 1000 : 10
@@ -459,6 +582,9 @@ export function createRenderer(canvas) {
     pockets.dispose()
     shell.dispose()
     uiTexture.dispose()
+    stickerTex.dispose()
+    stickerMat.dispose()
+    stickerMesh.geometry.dispose()
     renderer.dispose()
   }
   return {

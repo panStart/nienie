@@ -8,7 +8,7 @@ import { makeSound } from './sound.js'
 import { createFeed } from './scenes/feed.js'
 import { figureCache } from './cache.js'
 import { rootFor } from './groups.js'
-import { toys, firstItem } from './catalog.js'
+import { toys, firstItem, regular, displayTitle } from './catalog.js'
 import { createGallery } from './gallery.js'
 
 const ready = dy.deferFeedReady()
@@ -59,19 +59,24 @@ function loadActive(toy) {
 function placeholder(toy) {
   paperKey = null
   ui.begin(toys[firstItem].color)
+  const L = ui.playLayout()
+  ui.decor(L)
+  ui.header({ soundOn: true, vibOn: true }, L.topY + 26)
   if (!failed && view.images.first && (!toy || toy.item === firstItem)) {
-    const topY = ui.safeTop, botY = ui.safeBottom
-    // v41 与 Feed 首屏统一袋框同大（78% 屏宽减 8），占位图不跳变
-    const size = Math.min(242, botY - topY - 189)
-    ui.header({ index: 0, total: 6, soundOn: true, vibOn: true, albumId: null }, topY + 26)
-    ui.text('果冻九宫格', 160, topY + 72, 34, ui.ink, 'center', 800, 300)
-    ui.text('隔着袋子，点一点果冻格', 160, topY + 100, 15, '#a68a70', 'center', 700, 300)
-    ui.c.drawImage(view.images.first, 160 - size / 2, (topY + 104 + botY - 130) / 2 - size / 2, size, size)
+    // first.png 底部自带旧版开关，只取上方袋体区域
+    const size = Math.min(L.bagSize, 280)
+    const hh = size * 0.84
+    ui.c.drawImage(view.images.first, 0, 0, 512, 430, 160 - size / 2, L.cy - hh / 2, size, hh)
+    ui.bagToggle(L.topY + 54, true)
+    ui.nav({ items: regular, current: firstItem, y: L.navY, resetId: 'again' })
+    ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY, { hand: true })
   } else if (toy) {
-    if (view.images.catalog) ui.tile(toy.item, 48, ui.H / 2 - 144, 224)
-    ui.text(toy.title, 160, view.images.catalog ? ui.H / 2 + 105 : ui.H * 0.41, 23)
-  } else ui.brand(ui.H * 0.41)
-  ui.text(failed ? '资源载入失败，点一下重试' : '正在加载…', 160, ui.safeBottom - 40, 17, ui.hot)
+    ui.tile(toy.item, 160 - 100, L.cy - 100, 200)
+    ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY, { hand: true })
+  } else {
+    ui.brand(L.cy)
+    ui.hintText(failed ? '资源载入失败，点一下重试' : '正在加载…', L.hintY)
+  }
   view.upload()
   view.paint(null, null, clock(), width, height)
   last = 0
@@ -81,6 +86,18 @@ function placeholder(toy) {
     announced = true
     ready()
     archive.read()
+    // 占位帧期间就绪后立刻预载详情模块与图鉴缩略图，避免底部选款一直显示占位
+    if (wanted === 'feed') setTimeout(fetchDetail, 40)
+  }
+}
+function openAlbum() {
+  if (detail) {
+    detail.openAlbum()
+    active = detail
+    invalidate(true)
+  } else {
+    pendingAlbum = true
+    fetchDetail()
   }
 }
 const feed = createFeed(game, ui, () => {
@@ -89,11 +106,12 @@ const feed = createFeed(game, ui, () => {
     pendingNext = true
     fetchDetail()
   }
-})
+}, openAlbum)
 let active = null,
   wanted = 'feed',
   detail = null,
-  detailLoading = false
+  detailLoading = false,
+  pendingAlbum = false
 let paused = true,
   disposed = false,
   announced = false,
@@ -194,7 +212,8 @@ function tick() {
     dirty = false
     paintAt = t
   }
-  view.paint(toy, ui.loc, t, width, height)
+  // 帮助弹窗打开时隐藏 3D 主体，让纸面弹窗完整可见
+  view.paint(ui.helpOpen ? null : toy, ui.loc, t, width, height)
   if (!announced) {
     announced = true
     ready()
@@ -232,9 +251,19 @@ function fetchDetail() {
       if (disposed) return
       mountPack = m.mount
       detail = m.createDetail(game, ui)
+      // 提前载入图鉴缩略图，底部导航选款立即可用
+      view
+        .atlas()
+        .then(() => invalidate(true))
+        .catch((e) => console.warn('缩略图加载失败', e))
       if (pendingNext) {
         game.next()
         pendingNext = false
+      }
+      if (pendingAlbum) {
+        pendingAlbum = false
+        detail.openAlbum()
+        active = detail
       }
       invalidate(true)
       if (wanted === 'detail' && !disposed) {

@@ -10,6 +10,8 @@ import previous from './spans04.js'
 import sculpted from './sculptSpans.js'
 import outlines from './hitMap.js'
 import market from './marketSpans.js'
+import sweetSpans from './sweetpotatoSpans.js'
+import foodSpans from './foodSpans.js'
 import moreSpans from './extraSpans.js'
 
 export const toys = [
@@ -223,9 +225,9 @@ export const toys = [
   ...season,
 ]
 // The original egg keeps its archive ID even as we add new shapes.
-// v31 单款体验：首屏默认自制烤红薯（soda 槽位），其余样本保留在图鉴。
-export const firstItem = 99
-export const regular = [99, 80, 4, 16, 12, 20]
+// 当前版本仅保留 5 款主推：烤红薯 + 4 款新作（西瓜 / 草莓 / 菠萝油 / 糖葫芦）
+export const firstItem = 100
+export const regular = [100, 16, 12, 80, 101]
 // v43 换回原版模型：展示名与脆感分类按原版 6 款
 export const displayTitle = (id) => toys[id].title
 export const crispClass = (id) => ([16, 12].includes(id) ? '硬脆' : '酥脆')
@@ -233,9 +235,9 @@ export const crispClass = (id) => ([16, 12].includes(id) ? '硬脆' : '酥脆')
 // 袋内留白随物品大小变化（草莓最小留白最多，西瓜片最大留白最少）。
 export const bagFrac = 0.78
 export const subjectFrac = (id) =>
-  ({ 99: 0.68, 80: 0.62, 4: 0.55, 16: 0.68, 12: 0.5, 20: 0.58 })[id] ?? 0.75
+  ({ 99: 0.68, 80: 0.62, 4: 0.55, 16: 0.68, 12: 0.5, 20: 0.58, 100: 0.57, 101: 0.5 })[id] ?? 0.75
 export const shelves = [
-  ['首发六款', [99, 80, 4, 16, 12, 20]],
+  ['当前五款', [100, 16, 12, 80, 101]],
   ['鲜果', []],
   ['小吃', []],
   ['冰饮', []],
@@ -421,7 +423,7 @@ export function onToy(item, x, y, end = false, legacy = false) {
               ? previous[key]
               : legacy
                 ? outlines[key] || moreSpans[key] || market[key]
-                : sculpted[key] || castSpans[key] || seasonSpans[key]
+                : foodSpans[key] || sweetSpans[key] || sculpted[key] || castSpans[key] || seasonSpans[key]
   if (!map) return false
   const row = map[Math.floor((y + 0.5) * 128)]
   const u = (x + 0.5) * 128

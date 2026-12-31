@@ -185,6 +185,9 @@ export function createDetail(game, ui) {
         page = 'play'
         draft = editToy = null
         break
+      case 'help':
+        ui.openHelp()
+        break
       case 'resume':
         game.resume()
         break
@@ -411,6 +414,13 @@ export function createDetail(game, ui) {
     }
   }
   function input(type, p, id) {
+    if (ui.helpOpen) {
+      if (type === 'up' && p?.inside) {
+        ui.closeHelp()
+        game.redraw()
+      }
+      return true
+    }
     if (page === 'mix' && !mix.testing) {
       if (slider === id) {
         if (type === 'move' || type === 'up') mix.rgb(p)
@@ -530,29 +540,29 @@ export function createDetail(game, ui) {
       drawStudio(ui, t, draft, step, kind, notice, page === 'trial')
       return
     }
-    // v37 详情与 Feed 同等缩放：安全区只锚定页眉与底部按钮
-    const topY = ui.safeTop, botY = ui.safeBottom
+    // 参考 vc_nienie 布局：左上品牌 + 右上圆钮 / 居中大主体 / 底部提示 + 缩略图导航
+    const L = ui.playLayout()
+    ui.decor(L)
     ui.header({
-      index: Math.max(0, regular.indexOf(t.item)),
-      total: regular.length,
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
-    }, topY + 26)
-    ui.text(displayTitle(t.item), 160, topY + 70, 34, ui.ink, 'center', 800, 300)
-    ui.text(crispClass(t.item) + ' · ' + toys[t.item].kind, 160, topY + 94, 15, '#a68a70', 'center', 700, 300)
-    const toggleY = botY - 124
-    const areaTop = topY + 108, areaBottom = toggleY - 30
-    // v41 袋子外框统一 78% 屏宽，物品在袋内按属性分档缩小，去袋大小不变
-    const bagSize = Math.min(bagFrac * 320, areaBottom - areaTop)
-    const size = (bagSize * subjectFrac(t.item)) / bagFrac
-    const discovery = '' // v39: 去掉桌面彩蛋标记（爱心残留/图标残影）
-    ui.subject(t, (areaTop + areaBottom) / 2, size, true, bagSize)
-    ui.text(discovery || status(t, game.clock()), 160, toggleY - 16, 16, ui.ink, 'center', 700, 303)
-    ui.bagToggle(toggleY, t.bagged)
-    ui.button('reset', '重捏', 16, botY - 78, 112, 52, 'light', 'reset')
-    const label = slide.error ? '加载失败，点一下重试' : slide.waiting ? '正在加载…' : '下一个'
-    ui.button('next', label, 136, botY - 78, 128, 52, 'bold', label === '下一个' ? 'next' : '')
-    ui.text('详情解锁 · 双指捏碎脆皮', 140, botY - 13, 15, '#a68a70', 'center', 700, 260)
+    }, L.topY + 26)
+    ui.albumTab(L.topY + 88)
+    const size = (L.bagSize * subjectFrac(t.item)) / bagFrac
+    ui.subject(t, L.cy, size, true, L.bagSize)
+    const hint = slide.error ? '加载失败，点一下重试' : slide.waiting ? '正在加载…' : status(t, game.clock())
+    ui.hintText(hint, L.hintY, { hand: false })
+    ui.bagToggle(L.topY + 54, t.bagged)
+    ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'reset' })
+    if (ui.helpOpen) ui.help()
+  }
+
+  function openAlbum() {
+    cancel()
+    shelf = 0
+    scroll.reset('book0')
+    notice = ''
+    page = 'book'
   }
 
   return {
@@ -561,6 +571,7 @@ export function createDetail(game, ui) {
     },
     input,
     slide,
+    openAlbum,
     // Only upload the 780 x 1680 paper if a visible value changed.
     // Toy deformation, foam and film still render every animation frame.
     paperState() {
@@ -601,6 +612,7 @@ export function createDetail(game, ui) {
         game.replay,
         slide.waiting,
         slide.error,
+        ui.helpOpen,
       ].join('|')
     },
     get deskActive() {

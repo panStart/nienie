@@ -2,6 +2,8 @@ import { makeDye } from './dye.js'
 import { makeSpurt } from './spurt.js'
 import molds from './molds.js'
 import inserts from './inserts.js'
+import { mold as sweetMold, inserts as sweetInserts } from './sweetpotatoMold.js'
+import { mold as tangMold, inserts as tangInserts } from './tanghuluMold.js'
 import { clamp } from './catalog.js'
 import { params } from './lattice.js'
 
@@ -191,9 +193,9 @@ export function makePulp(item, m, zones, bagged, sound) {
   function prepare() {
     if (prepared) return
     prepared = true
-    const insert = inserts[item]
+    const insert = item === 100 ? sweetInserts : item === 101 ? tangInserts : inserts[item]
     let column = 0
-    for (const stamp of molds[item]) {
+    for (const stamp of item === 100 ? sweetMold : item === 101 ? tangMold : molds[item]) {
       const sample = insert[column++],
         depth = (sample >>> 8) / 1024,
         seam = (sample & 255) / 255

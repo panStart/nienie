@@ -1,14 +1,8 @@
 // 选择避开宿主控件的最大可用矩形，布局和点击使用同一套边界。
 export function safeBox(width, height, snapshot, scene) {
   const safe = snapshot?.safeArea
-  if (!safe) {
-    return {
-      left: width * (scene === 'detail' ? 0.115 : 0.2),
-      top: height * 0.15,
-      right: width * (scene === 'detail' ? 0.885 : 0.8),
-      bottom: height * 0.75,
-    }
-  }
+  // 没有宿主安全区时使用整屏画布（参考 H5 布局：仅保留贴边安全边距）。
+  if (!safe) return { left: 0, top: 0, right: width, bottom: height }
   const area = {
     left: Math.max(0, safe.left),
     top: Math.max(0, safe.top),

@@ -1,8 +1,8 @@
 import { toys, regular, displayTitle, crispClass, subjectFrac, bagFrac, dist, firstItem } from '../catalog.js'
 
-// v36 A3 奶油烘焙风 Feed：图标页眉 / 居中大标题+副提示 / 主体75%完整露出 /
-// 分段装袋开关 / 重捏(图标)下一个 / 首屏红薯自动点陷演示一次。
-export function createFeed(game, ui, next = () => game.next()) {
+// 参考 vc_nienie 布局：左上品牌 + 右上圆钮 / 居中大主体 / 底部提示 + 缩略图导航。
+// 保留原有玩法：分段装袋开关、重捏、下一个、图鉴、音效/震动开关与首次自动点陷演示。
+export function createFeed(game, ui, next = () => game.next(), openAlbum = null) {
   let down = null
   // 自动演示状态机：waiting -> ring(触点圈) -> pressed(已点陷) -> hint(下面该你了) -> done
   let demo = 'waiting', demoAt = 0, demoTimer = null, userTouched = false
@@ -37,13 +37,40 @@ export function createFeed(game, ui, next = () => game.next()) {
     else if (id === 'wrap') game.toggleWrap()
     else if (id === 'mute') game.toggleMute()
     else if (id === 'vibration') game.toggleHaptics()
-    else if (id === 'album') {
-      try { dy.enterDetail?.() } catch {}
+    else if (id === 'help') {
+      ui.openHelp()
+      game.redraw?.()
+      return true
+    } else if (id === 'album') {
+      // 宿主支持时进入详情场景；H5 预览等无宿主场景下回退到本地图鉴
+      let requested = false
+      try {
+        if (typeof dy.enterDetail === 'function') {
+          const pending = dy.enterDetail()
+          if (pending && typeof pending.catch === 'function') pending.catch(() => openAlbum?.())
+          else openAlbum?.()
+          requested = true
+        }
+      } catch {}
+      if (!requested) openAlbum?.()
+    } else if (id && id.startsWith('open')) {
+      const i = Number(id.slice(4))
+      if (regular.includes(i) && i !== game.current.item) game.swap(i)
+      if (id !== 'mute' || !data.muted) game.sound.fx('tap')
+      game.redraw?.()
+      return true
     } else return false
     if (id !== 'mute' || !data.muted) game.sound.fx('tap')
     return true
   }
   function input(type, p, id) {
+    if (ui.helpOpen) {
+      if (type === 'up' && p?.inside) {
+        ui.closeHelp()
+        game.redraw?.()
+      }
+      return true
+    }
     if (type === 'down') stopDemo()
     if (type === 'down') {
       if (!p.inside || down) { down = null; return }
@@ -74,17 +101,14 @@ export function createFeed(game, ui, next = () => game.next()) {
   }
   function draw() {
     const t = game.current, data = game.archive.data
-    // v37：与详情同等缩放（构图按全屏），安全区只锚定页眉与底部按钮，
-    // 不再整页缩小。按钮行左收避开宿主右侧互动列。
-    const topY = ui.safeTop, botY = ui.safeBottom
+    const L = ui.playLayout()
     ui.begin(toys[t.item].color)
+    ui.decor(L)
     ui.header({
-      index: Math.max(0, regular.indexOf(t.item)),
-      total: regular.length,
       soundOn: !data.muted,
       vibOn: data.haptics !== false,
-    }, topY + 22)
-    ui.text(displayTitle(t.item), 160, topY + 62, 34, ui.ink, 'center', 800, 300)
+    }, L.topY + 26)
+    ui.albumTab(L.topY + 88)
     const isFirst = t.item === firstItem
     if (isFirst && demo === 'waiting' && !userTouched && !demoTimer && t.stage === 0)
       demoTimer = setTimeout(demoTick, 600)
@@ -92,21 +116,16 @@ export function createFeed(game, ui, next = () => game.next()) {
       : crispClass(t.item) + ' · ' + (crispClass(t.item) === '硬脆'
           ? (t.bagged ? '隔着袋子，敲一敲硬壳' : '敲一敲硬壳，听它崩开')
           : (t.bagged ? '隔着袋子，点出第一个小坑' : '点一点酥皮，听它裂开'))
-    ui.text(hint, 160, topY + 88, 15, '#a68a70', 'center', 700, 300)
-    const toggleY = botY - 118
-    const areaTop = topY + 104, areaBottom = toggleY - 6
-    // v41 袋子外框统一（78% 屏宽，Feed 小 8 留安全余量），物品在袋内按属性
-    // 分档缩小（草莓45%…西瓜68%），袋内留白真实；去袋物品大小不变
-    const bagSize = Math.min(bagFrac * 320 - 8, botY - topY - 189)
-    const size = (bagSize * subjectFrac(t.item)) / bagFrac
-    const cy = (areaTop + areaBottom) / 2 + 2
-    ui.subject(t, cy, size, true, bagSize)
-    if (isFirst && (demo === 'ring' || demo === 'pressed'))
-      ui.demoRing(160 + DEMO_U * size, cy + DEMO_V * size, game.clock() - demoAt)
-    ui.bagToggle(toggleY, t.bagged)
-    ui.button('again', '重捏', 16, botY - 72, 112, 52, 'light', 'reset')
-    ui.button('next', '下一个', 136, botY - 72, 128, 52, 'bold', 'next')
-    ui.text('详情解锁 · 双指捏碎脆皮', 140, botY - 9, 15, '#a68a70', 'center', 700, 260)
+    const size = (L.bagSize * subjectFrac(t.item)) / bagFrac
+    ui.subject(t, L.cy, size, true, L.bagSize)
+    if (isFirst && (demo === 'ring' || demo === 'pressed')) {
+      const [ox, oy] = ui.tiltPoint(DEMO_U * size, DEMO_V * size)
+      ui.demoRing(160 + ox, L.cy + oy, game.clock() - demoAt)
+    }
+    ui.hintText(hint, L.hintY, { hand: true })
+    ui.bagToggle(L.topY + 54, t.bagged)
+    ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'again' })
+    if (ui.helpOpen) ui.help()
   }
   return {
     get toy() { return game.current },
