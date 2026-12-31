@@ -14,7 +14,8 @@ export function createSession(
   let root = null,
     current = null,
     hasNewKeepsake = false,
-    lastBuzz = -Infinity
+    lastBuzz = -Infinity,
+    buzzCooldownUntil = -Infinity
   let restoring = false
   let wrappedNow = true // v39: Feed/详情首次默认装袋，不受旧存档去袋状态影响
   const past = [],
@@ -33,16 +34,16 @@ export function createSession(
   function shake(kind) {
     if (restoring) return
     if (archive.data.haptics === false || !host) return
+    if (clock() < buzzCooldownUntil) return
     const elapsed = clock() - lastBuzz
     const big = kind === 'burst'
     if (!big && kind !== 'enabled' && elapsed < (kind === 'rub' ? 260 : 105)) return
     if (big && current?.gesture === '揉开' && elapsed < 260) return
     lastBuzz = clock()
+    // 震动调用偶发失败（限频/切后台/宿主繁忙）只做短暂冷却，
+    // 绝不改用户开关状态：haptics 只能由 toggleHaptics 修改并持久化。
     const unavailable = () => {
-      if (archive.data.haptics === false) return
-      archive.data.haptics = false
-      archive.write()
-      api.redraw()
+      buzzCooldownUntil = clock() + 2000
     }
     const short = () => {
       if (archive.data.haptics === false) return
