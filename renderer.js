@@ -82,6 +82,7 @@ import { drawDust } from './syrup.js'
 import { bindToppings } from './toppings.js'
 import { decodeMesh } from './lattice.js'
 import { thumbImages } from './toyMeta.js'
+import { drawBrandLogo } from './brandLogo.js'
 export function createRenderer(canvas) {
   const makePockets = bindPockets(THREE)
   const makeChunks = bindChunks(THREE)
@@ -190,62 +191,62 @@ export function createRenderer(canvas) {
   const bag = pouch(bagViewport)
   scene.add(bag.liner, bag.mesh)
 
-  // 参考 vc_nienie 的粉色爪印爱心贴纸：贴在袋膜右下角，随主体一起倾斜。
+  // 袋膜右下角品牌贴纸：复用「咔滋捏捏」logo（裂壳团子 + 双色字标），静态取裂壳完成态。
+  // 贴纸纹理按 logo 横向比例裁切（640x192），贴纸面片按同比例铺在袋膜上。
+  const STICKER_W = 640,
+    STICKER_H = 192
   function makeStickerTexture() {
     const cv = document.createElement('canvas')
-    cv.width = cv.height = 256
+    cv.width = STICKER_W
+    cv.height = STICKER_H
     const g = cv.getContext('2d')
-    const r = 72
-    g.translate(132, 134)
-    g.rotate(-0.05)
-    const heartPath = () => {
-      g.beginPath()
-      g.moveTo(0, r * 0.86)
-      g.bezierCurveTo(-r * 1.55, -r * 0.25, -r * 0.97, -r * 1.25, 0, -r * 0.42)
-      g.bezierCurveTo(r * 0.97, -r * 1.25, r * 1.55, -r * 0.25, 0, r * 0.86)
-      g.closePath()
+    const font = "'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif"
+    const linGrad = (x0, y0, x1, y1, stops) => {
+      const grad = g.createLinearGradient(x0, y0, x1, y1)
+      for (const [o, col] of stops) grad.addColorStop(o, col)
+      return grad
     }
-    // 白色贴纸边
-    g.save()
-    g.scale(1.18, 1.18)
-    heartPath()
-    g.fillStyle = '#fffdf8'
-    g.fill()
-    g.restore()
-    // 粉色爱心
-    heartPath()
-    const gr = g.createLinearGradient(0, -r, 0, r)
-    gr.addColorStop(0, '#ffb8c6')
-    gr.addColorStop(1, '#ff6f94')
-    g.fillStyle = gr
-    g.fill()
-    // 内侧虚线
-    g.save()
-    g.scale(0.84, 0.84)
-    heartPath()
-    g.strokeStyle = '#fff7f3'
-    g.lineWidth = 3
-    g.setLineDash([8, 6])
-    g.lineCap = 'round'
-    g.stroke()
-    g.restore()
-    // 白色爪印
-    g.fillStyle = '#fffaf5'
-    const pad = (x, y, rx, ry) => {
+    const radGrad = (x0, y0, r0, x1, y1, r1, stops) => {
+      const grad = g.createRadialGradient(x0, y0, r0, x1, y1, r1)
+      for (const [o, col] of stops) grad.addColorStop(o, col)
+      return grad
+    }
+    const disk = (x, y, r, color) => {
+      g.fillStyle = color
       g.beginPath()
-      g.ellipse(x, y, rx, ry, 0, 0, 6.284)
+      g.arc(x, y, r, 0, 6.284)
       g.fill()
     }
-    pad(0, 24, 27, 22)
-    pad(-36, -4, 11, 13)
-    pad(-13, -24, 11, 13)
-    pad(13, -24, 11, 13)
-    pad(36, -4, 11, 13)
-    // 高光
-    g.fillStyle = 'rgba(255,255,255,0.55)'
-    g.beginPath()
-    g.ellipse(-34, -40, 16, 7, -0.55, 0, 6.284)
-    g.fill()
+    const line = (x, y, u, v, col, lw = 2) => {
+      g.beginPath()
+      g.moveTo(x, y)
+      g.lineTo(u, v)
+      g.strokeStyle = col
+      g.lineWidth = lw
+      g.lineCap = 'round'
+      g.stroke()
+    }
+    const spark = (x, y, r, color, spin = 0) => {
+      g.save()
+      g.translate(x, y)
+      g.rotate(spin)
+      g.beginPath()
+      g.moveTo(0, -r)
+      for (let i = 0; i < 4; i++) {
+        g.quadraticCurveTo(r * 0.13, -r * 0.13, r, 0)
+        g.rotate(Math.PI / 2)
+      }
+      g.closePath()
+      g.fillStyle = color
+      g.fill()
+      g.restore()
+    }
+    // logo 原始坐标系约 x∈[-2,147]、y∈[-20,23]，按 4 倍绘制到 640x192 贴纸纹理
+    g.save()
+    g.translate(28, 87)
+    g.scale(4, 4)
+    drawBrandLogo(g, 0, 0, { progress: 1, font, linGrad, radGrad, disk, spark, line })
+    g.restore()
     const tex = new CanvasTexture(cv)
     tex.minFilter = LinearFilter
     tex.magFilter = LinearFilter
@@ -254,15 +255,15 @@ export function createRenderer(canvas) {
   }
   const stickerTex = makeStickerTexture()
   const stkOffset = { value: [0, 0] }
-  const stkSize = { value: 0.1 }
+  const stkSize = { value: [0, 0] }
   const stickerMat = new SpinMaterial({
     uniforms: { viewport, map: { value: stickerTex }, stkOffset, stkSize },
     transparent: true,
     side: DoubleSide,
     depthTest: false,
     depthWrite: false,
-    vertexShader: `uniform vec4 viewport; uniform vec2 stkOffset; uniform float stkSize; varying vec2 vUv;
-      void main(){ vUv=uv; gl_Position=vec4(viewport.xy+(stkOffset+position.xy*stkSize)*viewport.zw, 0.0, 1.0); }`,
+    vertexShader: `uniform vec4 viewport; uniform vec2 stkOffset; uniform vec2 stkSize; varying vec2 vUv;
+      void main(){ vUv=vec2(uv.x,1.0-uv.y); gl_Position=vec4(viewport.xy+(stkOffset+position.xy*stkSize)*viewport.zw, 0.0, 1.0); }`,
     fragmentShader: `uniform sampler2D map; varying vec2 vUv;
       void main(){ vec4 c=texture2D(map,vUv); if(c.a<.02) discard; gl_FragColor=c; }`,
   })
@@ -352,9 +353,7 @@ export function createRenderer(canvas) {
       const png =
         key === 'background'
           ? 'assets/ui/background.jpg'
-          : key === 'catalog'
-            ? 'detail/assets/catalog.png'
-            : root + 'assets/skins/' + key + '.png'
+          : root + 'assets/skins/' + key + '.png'
       let compact = webImages?.has(key)
       im.onerror = () => {
         if (!compact || disposed) return reject(Error('贴图 ' + key))
@@ -487,12 +486,14 @@ export function createRenderer(canvas) {
       )
       const bagK = loc.size / bagSize
       if (toy.bagged && skins.film) {
-        // 贴纸位置按袋框换算到物品 viewport 单位，右下角贴在袋膜上
+        // 贴纸位置按袋框换算到物品 viewport 单位，右下角贴在袋膜上（横向 logo 按纹理比例铺开）
         stickerMesh.visible = true
         const invK = 1 / Math.max(0.2, bagK)
-        stkOffset.value[0] = 0.335 * invK
-        stkOffset.value[1] = 0.255 * invK
-        stkSize.value = 0.108 * invK
+        const halfW = 0.16 * invK
+        stkOffset.value[0] = 0.22 * invK
+        stkOffset.value[1] = 0.26 * invK
+        stkSize.value[0] = halfW
+        stkSize.value[1] = halfW * (STICKER_H / STICKER_W)
       }
       if (!final) shell.update(toy, model, t)
       if (toy.bagged) toy.deform(model.mesh)
@@ -612,7 +613,6 @@ export function createRenderer(canvas) {
     release,
     slide,
     clearSlide,
-    atlas: () => image('catalog', false),
     resize,
     paint,
     dispose,
