@@ -191,9 +191,8 @@ export function createRenderer(canvas) {
   const bag = pouch(bagViewport)
   scene.add(bag.liner, bag.mesh)
 
-  // 袋膜右下角品牌贴纸：复用「咔滋捏捏」logo（裂壳团子 + 双色字标），静态取裂壳完成态。
-  // 贴纸纹理按 logo 横向比例裁切（640x192），贴纸面片按同比例铺在袋膜上。
-  const STICKER_W = 640,
+  // 袋膜右下角品牌贴纸：只放裂壳团子图标，不带字标，静态取裂壳完成态。
+  const STICKER_W = 192,
     STICKER_H = 192
   function makeStickerTexture() {
     const cv = document.createElement('canvas')
@@ -241,11 +240,11 @@ export function createRenderer(canvas) {
       g.fill()
       g.restore()
     }
-    // logo 原始坐标系约 x∈[-2,147]、y∈[-20,23]，按 4 倍绘制到 640x192 贴纸纹理
+    // 图标中心约在 logo 坐标 x=15，按 4 倍绘制并居中到 192x192 贴纸纹理
     g.save()
-    g.translate(28, 87)
+    g.translate(36, 87)
     g.scale(4, 4)
-    drawBrandLogo(g, 0, 0, { progress: 1, font, linGrad, radGrad, disk, spark, line })
+    drawBrandLogo(g, 0, 0, { progress: 1, font, linGrad, radGrad, disk, spark, line, iconOnly: true })
     g.restore()
     const tex = new CanvasTexture(cv)
     tex.minFilter = LinearFilter
@@ -489,8 +488,8 @@ export function createRenderer(canvas) {
         // 贴纸位置按袋框换算到物品 viewport 单位，右下角贴在袋膜上（横向 logo 按纹理比例铺开）
         stickerMesh.visible = true
         const invK = 1 / Math.max(0.2, bagK)
-        const halfW = 0.16 * invK
-        stkOffset.value[0] = 0.22 * invK
+        const halfW = 0.085 * invK
+        stkOffset.value[0] = 0.28 * invK
         stkOffset.value[1] = 0.26 * invK
         stkSize.value[0] = halfW
         stkSize.value[1] = halfW * (STICKER_H / STICKER_W)

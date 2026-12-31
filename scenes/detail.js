@@ -556,7 +556,7 @@ export function createDetail(game, ui) {
     ui.subject(t, L.cy, size, true, L.bagSize)
     const hint = slide.error ? '加载没成，点一下再试' : slide.waiting ? '马上好…' : status(t, game.clock())
     ui.bagToggle(L.toggleY, t.bagged)
-    ui.hintText(hint, L.hintY, { hand: false, size: 13.5 })
+    ui.hintText(hint, L.hintY, { hand: false, size: 12.5 })
     ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'reset' })
     if (ui.helpOpen) ui.help()
   }

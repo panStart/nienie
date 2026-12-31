@@ -407,18 +407,27 @@ export function makePaper(view) {
     // 首页避宿主右侧互动列与底部文案：袋子收一圈、元素拉开间距、底栏左收；
     // 详情袋子上提，减少上方留白。装袋开关在袋体最低角下方，不被遮挡。
     const detail = curScene === 'detail'
+    // 袋子操作区位置尺寸保持原样：先按原布局算 bagSize/cy，不受下方元素移动影响。
+    // 下方元素整体往上靠：以袋底为锚，开关→提示→底部菜单统一 14 间距。
+    const GAP = 14,
+      TEXT = 12.5,
+      TOGGLE_H = 24
     const topY = safeTop,
       botY = safeBottom,
-      navY = botY - 56,
-      hintY = navY - 24,
-      nameY = hintY - 21,
-      toggleY = hintY - 42,
-      areaBottom = toggleY - 10,
+      refNavY = botY - 56,
+      refHintY = refNavY - 24,
+      refToggleY = refHintY - 42,
+      areaBottom = refToggleY - 10,
       areaTop = topY + (detail ? 68 : 78),
       bagSize = Math.max(140, Math.min(detail ? 254 : 234, (areaBottom - areaTop) / 1.04)),
       cy = detail
         ? areaTop + bagSize * 0.55 + 4
-        : Math.min((areaTop + areaBottom) / 2, areaBottom - bagSize * 0.55)
+        : Math.min((areaTop + areaBottom) / 2, areaBottom - bagSize * 0.55),
+      bagBottom = cy + bagSize * 0.72,
+      toggleY = bagBottom + GAP,
+      hintY = toggleY + TOGGLE_H + GAP + TEXT / 2,
+      navY = hintY + TEXT / 2 + GAP - 2.5,
+      nameY = toggleY - GAP - TEXT / 2
     return { topY, botY, navY, hintY, nameY, areaTop, areaBottom, bagSize, cy, toggleY }
   }
 
@@ -438,8 +447,14 @@ export function makePaper(view) {
   function startLogo(now = performance.now()) {
     logoAt = now
   }
-  function drawLogo(x, cy) {
-    drawBrandLogo(c, x, cy, { progress: logoProgress(), font, linGrad, radGrad, disk, spark, line })
+  function drawLogo(x, cy, iconOnly = false) {
+    c.save()
+    c.translate(x, cy)
+    const s = 1.0
+    c.scale(s, s)
+    c.translate(-x, -cy)
+    drawBrandLogo(c, x, cy, { progress: logoProgress(), font, linGrad, radGrad, disk, spark, line, iconOnly })
+    c.restore()
   }
 
   function iconSound(x, y, col, on = true) {
@@ -548,7 +563,7 @@ export function makePaper(view) {
         draw: (x, y, col) => iconVibe(x, y, col, vibOn),
       },
     ]
-    const d = 34,
+    const d = 28,
       r = d / 2,
       gap = 7,
       totalW = defs.length * d + (defs.length - 1) * gap
@@ -606,7 +621,7 @@ export function makePaper(view) {
 
   // 提示/状态文字（参考项目 hint / flavor）
   function hintText(s, y, opts = {}) {
-    const size = opts.size || 14.6,
+    const size = opts.size || 12.5,
       textStr = String(s || '')
     c.font = '800 ' + size + 'px ' + font
     if ('letterSpacing' in c) c.letterSpacing = '0.5px'
@@ -637,8 +652,8 @@ export function makePaper(view) {
 
   function bagToggle(y, bagged, x = 110) {
     // 模型正下方居中的装袋/去袋分段开关：底厚度 + 渐变面 + 凸起的选中胶囊
-    const width = 100,
-      height = 27,
+    const width = 92,
+      height = 24,
       half = width / 2,
       rad = height / 2
     c.save()
@@ -679,7 +694,7 @@ export function makePaper(view) {
     c.lineCap = 'round'
     c.stroke()
     c.restore()
-    c.font = '800 11.6px ' + font
+    c.font = '800 12.5px ' + font
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = bagged ? '#a8748a' : '#fffbfc'

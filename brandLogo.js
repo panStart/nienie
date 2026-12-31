@@ -2,7 +2,7 @@
 // 纸面页眉/开场动画与袋子上的品牌贴纸共用同一份绘制逻辑，保证品牌形象一致。
 // env 提供：progress(0~1 裂壳动画进度，静态贴纸传 1)、font、linGrad、radGrad、disk、spark、line。
 export function drawBrandLogo(c, x, cy, env) {
-  const { progress = 1, font, linGrad, radGrad, disk, spark, line } = env
+  const { progress = 1, font, linGrad, radGrad, disk, spark, line, iconOnly = false } = env
   const p = progress
   c.save()
   c.translate(x, cy)
@@ -248,6 +248,10 @@ export function drawBrandLogo(c, x, cy, env) {
       disk(x0 + (x1 - x0) * crumbP, y0 + (y1 - y0) * crumbP, rc * pr, '#ffcf8a')
   }
   c.restore()
+  if (iconOnly) {
+    c.restore()
+    return
+  }
   // 小星闪光（蜜色）
   spark(31, -13.4, 5.2, '#ffb347', 0.25)
   spark(33.4, -14.0, 2.5, '#fff4f7', 0.25)

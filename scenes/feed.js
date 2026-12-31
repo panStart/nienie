@@ -138,7 +138,7 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
       ui.demoRing(160 + ox, L.cy + oy, game.clock() - demoAt)
     }
     ui.bagToggle(L.toggleY, t.bagged)
-    ui.hintText(hint, L.hintY, { hand: true, size: 13.5 })
+    ui.hintText(hint, L.hintY, { hand: true, size: 12.5 })
     ui.nav({ items: regular, current: t.item, y: L.navY, resetId: 'again' })
     if (ui.helpOpen) ui.help()
   }

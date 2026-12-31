@@ -66,9 +66,9 @@ function placeholder(toy) {
     const size = L.bagSize
     ui.c.drawImage(view.images.first, 160 - size / 2, L.cy - size / 2, size, size)
     ui.bagToggle(L.toggleY, true)
-    ui.hintText(displayTitle(firstItem) + ' · ' + toys[firstItem].kind, L.nameY, { size: 12, cx: 148 })
+    ui.hintText(displayTitle(firstItem) + ' · ' + toys[firstItem].kind, L.nameY, { size: 12.5, cx: 148 })
     ui.nav({ items: regular, current: firstItem, y: L.navY, resetId: 'again' })
-    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true, size: 13.5 })
+    ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true, size: 12.5 })
   } else if (toy) {
     ui.tile(toy.item, 160 - 100, L.cy - 100, 200)
     ui.hintText(failed ? '加载没成，点一下再试' : '马上好…', L.hintY, { hand: true })
