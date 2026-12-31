@@ -14,7 +14,7 @@ export function drawDust(t, toy, submit) {
       y = toy.bagged ? rebound(ay, 0.02) : ay
     if (!toy.bagged && Math.abs(y) > 0.442) continue
     let a = p.s * 19 + dt * 11,
-      r = p.r * (toy.crispy ? 1.58 : 1) * clamp(1.64 - dt * 2.7),
+      r = p.r * (toy.crispy ? 2.1 : 1.35) * clamp(1.64 - dt * 2.7),
       m = wet ? 7 : 4
     for (let i = 0; i < m; i++) {
       verts.push(x, y, 0.42)
@@ -60,7 +60,7 @@ export function drawGel(t, gap, split, d, mid, toy, submit) {
   if (split && strand > 0) {
     for (let i = 0; i < (strand < 1 ? 2 : 5); i++) {
       const v = [-0.114, -0.048, -0.009, 0.041, 0.108][i]
-      const life = [0.24, 0.42, 0.63, 0.38, 0.3][i] * strand
+      const life = [0.34, 0.58, 0.86, 0.52, 0.42][i] * strand
       let progress = t / life
       if (progress > 1.3) continue
       for (let half of [-1, 1])
@@ -69,7 +69,7 @@ export function drawGel(t, gap, split, d, mid, toy, submit) {
             r = (0.1 + gap * 0.67) * s
           const wave = Math.sin(i * 15 + u * 4.4 + t * 14)
           let radius =
-            [0.009, 0.013, 0.022, 0.013, 0.006][i] *
+            [0.014, 0.02, 0.032, 0.02, 0.01][i] *
             Math.sqrt(amount) *
             (0.67 + 0.53 * s * s + 0.07 * wave) *
             (0.96 - 0.85 * clamp(progress)) *

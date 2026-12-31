@@ -37,7 +37,9 @@ export function createSession(
     if (clock() < buzzCooldownUntil) return
     const elapsed = clock() - lastBuzz
     const big = kind === 'burst'
-    if (!big && kind !== 'enabled' && elapsed < (kind === 'rub' ? 260 : 105)) return
+    // 材质震动分档: 红薯揉动低频绵密(间隔短), 菠萝包沙沙细震, 硬脆款单次强震
+    const rubGap = current?.item === 100 ? 130 : current?.item === 80 ? 170 : 260
+    if (!big && kind !== 'enabled' && elapsed < (kind === 'rub' ? rubGap : 105)) return
     if (big && current?.gesture === '揉开' && elapsed < 260) return
     lastBuzz = clock()
     // 震动调用偶发失败（限频/切后台/宿主繁忙）只做短暂冷却，

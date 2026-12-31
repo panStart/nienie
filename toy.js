@@ -1053,7 +1053,7 @@ export function createToy(
     if (!after && !finalHit && (tap || pair || rub || kind === 'hold'))
       reply(!tap, false, hoop && tap && dist(x, y, 0.232, 0.151) < 0.158)
     if (!finalHit && (changed || tap)) shake(rub ? 'rub' : changed ? 'crack' : 'tap')
-    else if (rub && wear.miles % 5 === 0) shake('rub')
+    else if (rub && wear.miles % (item === 100 || item === 80 ? 2 : 5) === 0) shake('rub')
     if (
       !finalHit &&
       !rewarded &&
