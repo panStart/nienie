@@ -925,7 +925,8 @@ export function makePulp(item, m, zones, bagged, sound) {
         dy = project(p) - v,
         dist = hypot(dx, dy)
       if (!last) {
-        const reach = radius * (0.73 + 0.27 * p.level) * (0.92 + 0.16 * p.id)
+        // 烤红薯薯肉层较薄，裂口边缘比松脱粒子范围大，会露出空隙；放大松脱范围让薯肉填满裂口
+        const reach = radius * (0.73 + 0.27 * p.level) * (0.92 + 0.16 * p.id) * (item === 100 ? 1.5 : 1)
         if (dist * scale > reach) continue
       }
       const direction = Math.atan2(p.y, p.x)
