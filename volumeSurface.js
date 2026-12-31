@@ -1,3 +1,5 @@
+import { foodShader } from './foodSurface.js'
+import { makeFibers } from './foodFibers.js'
 import { makeBeads } from './beads.js'
 import { iceRelief } from './iceRelief.js'
 import { finishMesh } from './polish.js'
@@ -26,6 +28,7 @@ export function makeSurface(T, viewport, wrap) {
     plume = [],
     vertexCount = 0,
     triCount = 0,
+    tissue = null,
     flavor = 0,
     water = 0,
     slush = 0
@@ -87,6 +90,7 @@ export function makeSurface(T, viewport, wrap) {
       substance: { value: new Vector4() },
       frame: { value: new Vector4(scale, ct, st, offset) },
       flavor: { value: 0 },
+      food: { value: 0 },
     },
     vertexShader:
       pouchVS +
@@ -116,6 +120,7 @@ varying vec3 normalV,local;
 varying vec2 rest;
 varying vec2 hurt;
 varying vec4 medium;
+${foodShader}
 float sat(float x){return clamp(x,0.,1.);}
 float deposit(float id){
    float k=floor(id);
@@ -146,7 +151,7 @@ void main(){
  // Advected colours retain a boundary until the player works that region.
  vec3 tint=pigmentA;
  float furrow=0.;
- if(recipe.z>.0){
+ if(recipe.z>.0 && food<.5){
    vec2 pos=vec2(local.x,.95385*local.y+.3003*local.z);
    vec4 flow=texture2D(dyeMap,pos*dyeScale+.5);
    float below=smoothstep(.02,.98,hurt.y);
@@ -213,7 +218,7 @@ void main(){
  // filling, before applying bag distortion. Suppress grains in lower folds.
  float frost=0.,flake=0.;
  vec2 gritSlope=vec2(0.);
- if(grains>.26){
+ if(grains>.26 && (food<.5 || food==2.)){
     vec2 pos=vec2(local.x,.95385*local.y+.3003*local.z);
     vec4 sampleIce=texture2D(frostMap,.25*pos+.5);
     float z=sampleIce.b*1.86131/max(.012,sampleIce.a);
@@ -222,7 +227,9 @@ void main(){
     gritSlope=(2.*sampleIce.rg-sampleIce.a)*visible;
     flake=dot(gritSlope,vec2(-.74,.94));
  }
- if(fat>.5){
+ if(food>.5){
+    foodFinish(tint,n,gloss,rough,transmission,scatter,crystal,body);
+ }else if(fat>.5){
     // Diffuse light is trapped in foam. Warm, broad highlights follow the
     // folded normal, and a broken specular edge follows the ice.
     gloss=.079+.14*(1.-density)+.036*crystal;
@@ -325,7 +332,7 @@ void main(){
  float shine=gloss*(.91*keySpec+.165*opposite+.10*rim);
  // A reflected strip narrows with curvature, with no dependence on
  // animation time. Most of the reflection vanishes in a milky fold.
- float wet=transmission+.23*substance.w*(1.-grains);
+ float wet=transmission+(food<.5 ? .23*substance.w*(1.-grains) : 0.);
  vec2 strip=(slope-vec2(-.167,.32))*vec2(.28,1.);
  float band2=.0028+.045*rough*rough+variance;
  float reflection=band2/(band2+dot(strip,strip));
@@ -345,6 +352,7 @@ void main(){
   })
   juice.extensions = { derivatives: true }
   juice.forceSinglePass = true
+  const fibers = makeFibers(T, viewport, wrap, juice.uniforms.frame)
   const bodyMesh = new Mesh(geometry, juice)
   bodyMesh.renderOrder = 1.68
   bodyMesh.frustumCulled = false
@@ -408,7 +416,8 @@ void main(){
       }
     }
     const blend = juice.uniforms.recipe.value.z
-    const needUV = !released || juice.uniforms.recipe.value.w
+    const needUV = !released || tissue || juice.uniforms.recipe.value.w
+    const needDamage = !released || tissue
     // Restrict each slice to columns touched by a kernel on this frame.
     rowMin.fill(stride)
     rowMax.fill(-1)
@@ -439,14 +448,16 @@ void main(){
       // moving lower samples themselves to join nearby banks. No disk under
       // the toy, and no material between the two banks of a deliberate tear.
       const grounded = !jet && p.loose && !p.drop && !p.ray && p.flight <= 0
-      const pool = grounded ? clamp((0.207 - p.z) * 7.7) * (p.side ? 0.25 : 1) : 0
+      const pool = grounded
+        ? clamp((0.207 - p.z) * 7.7) * (p.side ? 0.25 : 1) * (tissue?.pool ?? 1)
+        : 0
       const radius =
         (jet
           ? max(0.108, p.r)
           : drop
             ? 0.178 + 0.065 * p.drop
             : p.loose
-              ? spread * (1 - 0.128 * crystal)
+              ? spread * (1 - 0.128 * crystal) * (tissue ? 0.84 + 0.12 * p.worked : 1)
               : 0.218) / unit
       const r = min(6.58, radius * (1 + 0.47 * squash + pool * (0.32 - 0.14 * water)))
       const rz = (radius * (1 + 0.048 * pool)) / (1 + 0.84 * squash + 0.21 * pool),
@@ -466,6 +477,11 @@ void main(){
       const cx = clamp(p.x, -2.03, 2.03) / unit + off,
         cy = clamp(p.y, -2.03, 2.03) / unit + off,
         cz = clamp(p.z + crystal * (milk ? 0.095 : 0.087) * (1 - drop), 0.01, 1.52) / unit + 5
+      // The cut mask only reads damage below .355. Above 1 carry local
+      // kneading in the same channel through surface extraction and polish.
+      const damage = tissue && (released || p.loose)
+        ? 1 + min(1, p.worked + 0.26 * (p.crushed || 0))
+        : p.damage
       const x0 = ceil(cx - r),
         x1 = floor(cx + r),
         y0 = ceil(cy - r),
@@ -502,7 +518,7 @@ void main(){
               U[k] += w * p.u
               V[k] += w * p.v
             }
-            if (!released) D[k] += w * p.damage
+            if (needDamage) D[k] += w * damage
             if (blend) dye[k] += w * pigment
           }
         }
@@ -561,7 +577,7 @@ void main(){
               su += w * U[ia] + t * U[ib]
               sv += w * V[ia] + t * V[ib]
             }
-            if (!released) sd += w * D[ia] + t * D[ib]
+            if (needDamage) sd += w * D[ia] + t * D[ib]
             if (blend) sf += w * dye[ia] + t * dye[ib]
             if (slush) sg += w * grainField[ia] + t * grainField[ib]
             nx += w * (vol[ia - 1] - vol[ia + 1]) + t * (vol[ib - 1] - vol[ib + 1])
@@ -580,7 +596,7 @@ void main(){
           normData[id + 2] = nz * il
           uvw[2 * count] = su * weight
           uvw[2 * count + 1] = sv * weight
-          bruise[count * 2] = released ? 1 : sd * weight
+          bruise[count * 2] = needDamage ? sd * weight : 1
           bruise[count * 2 + 1] = sf * weight
           const h = y * stride + x,
             tx = fx * inv,
@@ -661,6 +677,8 @@ void main(){
       dyeRev = paint.version
       u.dyeMap.value.needsUpdate = true
     }
+    tissue = m.tissue
+    u.food.value = tissue?.surface ?? 0
     u.water.value = water = m.water
     slush = m.slush
     milk = m.milk
@@ -675,12 +693,14 @@ void main(){
     if (owner !== body || revision !== body.version) {
       owner = body
       revision = body.version
-      if (slush > 0.26) frost.update(P, solids)
+      if (slush > 0.26 && (!tissue || tissue.surface === 2)) frost.update(P, solids)
       surface()
     }
+    fibers.update(body, tissue)
   }
   return {
     mesh: bodyMesh,
+    fibers: fibers.mesh,
     update,
     get count() {
       return vertexCount

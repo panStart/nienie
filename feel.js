@@ -1,3 +1,4 @@
+import { tissues } from './foodTissue.js'
 import { fillingFor } from './centres.js'
 import profiles from './profiles.js'
 import { clamp, toys } from './catalog.js'
@@ -178,6 +179,7 @@ export function resolve(i, recipe, f, orig) {
     ]
   if (f.flavor) base.hint = feelHint
   const resolved = Object.assign(base, centre, {
+    tissue: !recipe && !f.flavor ? tissues[toys[i].id] : undefined,
     paste,
     profile: profiles[i],
     a,

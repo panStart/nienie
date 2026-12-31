@@ -1,3 +1,4 @@
+import { seedFibers, exposeFibers, tension } from './foodTissue.js'
 import { makeDye } from './dye.js'
 import { makeSpurt } from './spurt.js'
 import molds from './molds.js'
@@ -25,6 +26,7 @@ export function makePulp(item, m, zones, bagged, sound) {
   const P = [],
     bonds = [],
     cells = new Int32Array(26 * 26 * 14)
+  let fibers = []
   let version = 0,
     active = 0,
     seed = 40379,
@@ -234,6 +236,7 @@ export function makePulp(item, m, zones, bagged, sound) {
     for (let j = 0; j < ordered.length; j++) ordered[j].ink = (j + 0.5) / ordered.length
     if ((m.mix || m.keys) && !m.dry) dye = makeDye(m.mix, m.ribbon, P, m.keys)
     join(0)
+    fibers = seedFibers(bonds, m.tissue)
     for (const l of bonds) {
       const x = l.a.u - l.b.u,
         y = l.a.v - l.b.v
@@ -404,11 +407,11 @@ export function makePulp(item, m, zones, bagged, sound) {
   function scour(x, y, sx, sy, step) {
     clearContact()
     const jelly = m.mode === 4,
-      liquid = m.mode === 3
+      liquid = m.mode === 3 && (!m.tissue || m.tissue.spray > 0)
     const scoop = m.type === 'ice',
       shake = m.type === 'shake'
     const granular = liquid && m.grains > 0.27
-    const thick = m.mode === 5 || m.mode === 2 || m.mode === 6 || granular
+    const thick = !!m.tissue || m.mode === 5 || m.mode === 2 || m.mode === 6 || granular
     const radius =
       0.254 +
       0.038 * m.soft +
@@ -424,7 +427,7 @@ export function makePulp(item, m, zones, bagged, sound) {
             : 0)
     const range = radius * radius,
       thickBase = m.type === 'cream' || scoop
-    const gripGain = m.dry
+    const defaultGrip = m.dry
       ? 0.43
       : jelly
         ? 0.96
@@ -433,6 +436,7 @@ export function makePulp(item, m, zones, bagged, sound) {
           : m.mode === 6
             ? 1.01
             : 1.045
+    const gripGain = m.tissue?.grip ?? defaultGrip
     const fold = m.fold * (final && jelly ? 1.36 : 1)
     const pressure = 0.31 + 0.3 * m.depth + 0.24 * m.cohesion
     const cut = step * clamp(4.15 / m.resistance, 2.8, 5.4)
@@ -875,7 +879,14 @@ export function makePulp(item, m, zones, bagged, sound) {
       p.kz *= (0.16 + 0.97 * free) * (1 - 0.78 * bed)
       p.kz += impulse * 0.017 * retain * p.level
       p.fan = skin < 0.2 || stay > 0.5 ? -1 : p.fan
-      p.flight = free > (m.ribbon ? 0.24 : 0.29) ? 0.24 + 0.2 * free : 0
+      if (m.tissue) {
+        // Peel open a bank of connected flesh instead of flinging it across the bag.
+        p.kx *= m.tissue.spread
+        p.ky *= m.tissue.spread
+        p.kz *= m.tissue.lift
+        if (!m.tissue.spray) p.fan = -1
+      }
+      p.flight = (!m.tissue || m.tissue.spray > 0) && free > (m.ribbon ? 0.24 : 0.29) ? 0.24 + 0.2 * free : 0
       p.delay = max(0, r - 0.115) * 0.032 + 0.006 * p.id
       p.kick = 1
       p.damage = 1
@@ -951,6 +962,12 @@ export function makePulp(item, m, zones, bagged, sound) {
       p.vx *= plug * fanWidth
       p.vy *= plug * fanWidth
       p.vz *= plug * volume * rise
+      if (m.tissue) {
+        p.vx *= m.tissue.spread
+        p.vy *= m.tissue.spread
+        p.vz *= m.tissue.lift
+        if (!m.tissue.spray) p.flight = 0
+      }
       if (!last && !m.dry) {
         p.z = min(1.16, p.z + plug * (0.142 * volume - 0.052) * rise)
         p.mix = max(0.17, p.mix)
@@ -1018,6 +1035,9 @@ export function makePulp(item, m, zones, bagged, sound) {
         shift = v
       }
     }
+    if (m.tissue?.fiber)
+      exposeFibers(fibers, P, m.tissue, cx + shift * ux, cy + shift * uy, ux, uy, project)
+    const opening = m.tissue?.tear ?? (m.mode === 6 ? 0.31 : 1)
     for (const p of P) {
       const x = p.x - cx,
         y = project(p) - cy
@@ -1026,7 +1046,7 @@ export function makePulp(item, m, zones, bagged, sound) {
       const weight = fall(1.5 - abs(v) * 1.87) * fall(1.38 - abs(u) * 1.25)
       p.side = weight > 0.01 ? (u > 0 ? 1 : -1) : 0
       if (!p.side) continue
-      const s = (0.101 + 0.178 * fall(1 - abs(u) * 1.49)) * weight * p.side * (m.mode === 6 ? 0.31 : 1)
+      const s = (0.101 + 0.178 * fall(1 - abs(u) * 1.49)) * weight * p.side * opening
       p.x += ux * s
       p.y += (uy * s) / ct
       p.vx += s * 0.119 * ux
@@ -1035,6 +1055,19 @@ export function makePulp(item, m, zones, bagged, sound) {
         p.damage = 1
         p.mix = 1
         p.hot = 1
+      }
+    }
+    if (m.tissue?.fiber) {
+      // Do not let overlapping finger patches pin the same torn edge twice.
+      // Rebase each surviving contact on its half, preserving the opened gap.
+      for (const g of grip.values()) {
+        const x = g.x / k + g.ox, y = offset - g.y / k + g.oy
+        const side = (x - cx) * ux + (y - cy) * uy > shift ? 1 : -1
+        g.pts = g.pts.filter(q => q.p.side * side >= 0)
+        for (const q of g.pts) {
+          q.dx = q.p.x - x
+          q.dy = project(q.p) - y
+        }
       }
     }
     for (let j = bonds.length - 1; j >= 0; j--) {
@@ -1062,7 +1095,7 @@ export function makePulp(item, m, zones, bagged, sound) {
       // a hollow ring from underneath the contact.
       const crest = m.dry ? 1 : p.level * p.level * fall((p.w + 0.23 - p.z) * 5.1)
       p.z +=
-        ((m.mode === 5 ? 0.041 : m.mode === 3 ? 0.008 : 0.023) *
+        ((m.tissue && !m.tissue.spray ? 0.029 : m.mode === 5 ? 0.041 : m.mode === 3 ? 0.008 : 0.023) *
           load *
           load *
           fall(1 - abs(d - 0.38) * 6) *
@@ -1082,7 +1115,8 @@ export function makePulp(item, m, zones, bagged, sound) {
     }
   }
   function solve(step, h) {
-    const fluid = m.mode === 3 || m.mode === 7,
+    const tissue = m.tissue
+    const fluid = tissue ? tissue.surface === 2 : m.mode === 3 || m.mode === 7,
       jelly = m.mode === 4,
       string = m.mode === 6
     const elastic = m.rebound * (0.64 + 0.12 * m.hard)
@@ -1099,7 +1133,7 @@ export function makePulp(item, m, zones, bagged, sound) {
       bridgeLimit = max(3.65, limit)
     const shake = final && m.type === 'shake'
     const iceMix = final && m.type === 'frappe'
-    const gravity =
+    const defaultGravity =
       m.mode === 3
         ? 0.00126 + 0.00619 * m.water
         : m.mode === 5
@@ -1109,9 +1143,10 @@ export function makePulp(item, m, zones, bagged, sound) {
             : m.mode === 2
               ? 0.00026
               : 0.00083
+    const gravity = tissue?.gravity ?? defaultGravity
     const bind = m.cohesion
     const planeHeight = shake ? 0.115 + 0.22 * m.solids : 0.118 + 0.3 * bind + 0.12 * m.solids
-    const relaxPeak = m.mode === 5 ? 0.00037 + 0.028 * (1 - m.solids) ** 3 + (shake ? 0.013 : 0) : 0
+    const relaxPeak = m.mode === 5 && !tissue ? 0.00037 + 0.028 * (1 - m.solids) ** 3 + (shake ? 0.013 : 0) : 0
     const release = m.mode === 4 ? 0.012 : m.mode === 7 ? 0.007 : 0
     const relax = Math.pow(0.937, step)
     const settle = m.mode === 3 ? 0.0045 + 0.027 * m.water : 0.018
@@ -1180,6 +1215,7 @@ export function makePulp(item, m, zones, bagged, sound) {
         }
       }
     }
+    if (fibers.length) tension(fibers, step)
     if (h?.press) squeeze(h.a, h.load, step)
     hash()
     for (let rep = 0; rep < 2; rep++) {
@@ -1239,6 +1275,11 @@ export function makePulp(item, m, zones, bagged, sound) {
               ? elastic
               : 0.13 + 0.35 * elastic
             : rigidity + (elastic - rigidity) * damage
+        // Worked pulp yields locally. Intact crumbs still prop up the banks
+        // on either side of the finger, even after the whole peel is off.
+        const support = tissue && !a.drop && !b.drop
+          ? tissue.support * damage * (1 - 0.82 * max(a.worked, b.worked))
+          : 0
         const sliding = max(a.traction, b.traction)
         const yielding = max(a.shear, b.shear)
         if (yielding > 0.38 && d > l.orig * (1.97 - 0.49 * yielding) && !string && !base) {
@@ -1253,7 +1294,7 @@ export function makePulp(item, m, zones, bagged, sound) {
           l.interface ? damage * (m.dry ? 0.46 : m.ribbon ? 0.38 : 0.16) : 0,
         )
         const recovery = base && strain > 0 ? (0.051 + 0.065 * bind) * fall((d - 0.123) * 11) : 0
-        const f = (((k * l.k * (1 - slip) + recovery) * strain) / d) * (1 - 0.7 * sliding)
+        const f = ((((k + support) * l.k * (1 - slip) + recovery) * strain) / d) * (1 - 0.7 * sliding)
         a.x += dx * f
         a.y += dy * f
         a.z += dz * f
@@ -1360,6 +1401,14 @@ export function makePulp(item, m, zones, bagged, sound) {
           p.y += stick * (p.py - p.y)
           if (p.z > p.pz) p.z -= stick * (p.z - p.pz) * 0.64
         }
+        if (tissue && p.loose && !p.drop && !p.ray && !p.traction) {
+          // Crushed melon and berry release juice only where worked. Bread
+          // springs back a little until compression collapses its pores.
+          if (tissue.surface === 4 && p.hot > 0.03)
+            p.z += max(0, p.w - p.z) * 0.024 * step * p.hot * (1 - p.worked)
+          if (tissue.spray)
+            p.z -= max(0, p.z - 0.13) * (0.014 * p.worked + 0.01 * p.crushed) * step
+        }
         if (fluid && p.loose && p.flight <= 0 && p.delay <= 0) {
           // Flow down and out as the crest lands. Do not flatten clay or sugar.
           // The watery fraction levels first. Crushed grains lose the
@@ -1457,6 +1506,8 @@ export function makePulp(item, m, zones, bagged, sound) {
     return true
   }
   function tint() {
+    if (m.tissue?.fiber && !fibers.length) fibers = seedFibers(bonds, m.tissue)
+    if (!m.tissue?.fiber) fibers = []
     for (const p of P) grade(p)
     if (m.dry) spray.clear()
     if (!(m.mix || m.keys) || m.dry) dye = null
@@ -1482,6 +1533,7 @@ export function makePulp(item, m, zones, bagged, sound) {
     anchor,
     impulse,
     points: P,
+    get fibers() { return fibers },
     bonds,
     hit,
     start,

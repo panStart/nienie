@@ -30,6 +30,8 @@ export function makeCoreMotion(material, color, bagged, sound) {
   let pressure = 0,
     lost = 0
   function emit(x, y, dx, dy, force, burst = false) {
+    const spray = material.tissue?.spray ?? 1
+    if (!spray) return
     if (!burst && time - last < 0.105) return
     last = time
     // Dry items crumble in the opaque fragment batch. No liquid here.
@@ -48,7 +50,7 @@ export function makeCoreMotion(material, color, bagged, sound) {
     const thick = mode === 'custard' || mode === 'stretch'
     const count = Math.max(
       1,
-      Math.round((jet ? 10 : mode === 'foam' ? 4 : thick ? 6 : 9) * material.volume),
+      Math.round((jet ? 10 : mode === 'foam' ? 4 : thick ? 6 : 9) * material.volume * spray),
     )
     const initial = burst ? 1 : clamp(0.44 + force * 0.12, 0.48, 0.91)
     for (let i = 0; i < count; i++) {
@@ -57,7 +59,7 @@ export function makeCoreMotion(material, color, bagged, sound) {
       const fast = jet || !thick
       const size = jet ? 0.018 + q * 0.026 : thick ? 0.012 + q * 0.013 : 0.005 + q * 0.011
       const speed =
-        (fast ? 0.87 : 0.47) *
+        (fast ? 0.87 : 0.47) * spray *
         Math.sqrt(material.volume) *
         initial *
         (0.8 + 0.86 * Math.cos(i * 17) ** 2)

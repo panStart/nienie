@@ -383,7 +383,7 @@ export function createRenderer(canvas) {
   const tableContact = makeContact(THREE, viewport, wrapUniforms)
   scene.add(tableContact.mesh)
   const volume = makeSurface(THREE, viewport, wrapUniforms)
-  scene.add(volume.mesh)
+  scene.add(volume.mesh, volume.fibers)
   const tide = makeTide(THREE, scene, viewport, wrapUniforms)
   const pockets = makePockets(viewport, scene, wrapUniforms)
   const addAttr = (array, dynamic = false) => {
@@ -521,7 +521,7 @@ export function createRenderer(canvas) {
     for (const o of [dust.mesh, bits.mesh]) o.visible = false
     pockets.clear()
     tide.mesh.visible = false
-    tableContact.mesh.visible = volume.mesh.visible = mold.mesh.visible = false
+    tableContact.mesh.visible = volume.mesh.visible = volume.fibers.visible = mold.mesh.visible = false
     fragments.mesh.visible = false
     chunks.mesh.visible = false
     bag.liner.visible = bag.mesh.visible = false

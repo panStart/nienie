@@ -24,7 +24,7 @@ export function makeSpurt(m, packed, points) {
   let seed = 9081
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   function fire(u, v, dir, finish = false, grip = false) {
-    if (m.dry) return
+    if (m.dry || m.tissue?.spray === 0) return
     seed = (seed + Math.round(773 * u + 1433 * v) + 311 * points.length + 751 * m.mode) >>> 0
     let [branches, reach, rise, width, neck, bounce] = styles[m.mode]
     if (m.mode === 3) {
@@ -39,6 +39,11 @@ export function makeSpurt(m, packed, points) {
     neck *= 0.79 + 0.51 * m.cohesion
     if (m.type === 'ice' || m.type === 'clay') branches = 3
     if (m.type === 'frappe' || m.type === 'shake') branches = 6
+    if (m.tissue) {
+      reach *= m.tissue.spray
+      rise *= m.tissue.spray
+      branches = Math.max(1, Math.round(branches * m.tissue.spray))
+    }
     const amount = sqrt(m.volume)
     const erupt = finish && grip
     const wet = m.mode === 3 || m.mode === 4 || m.mode === 7
