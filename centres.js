@@ -103,7 +103,7 @@ const fillings = {
   jellykey: ['九味果冻', 'gel', 0xfc5888, 0x0, 0, 76],
   sweetpotato: ['蜜薯黏沙', 'pulp', 0xd95f02, 0xff8f1f, 14, 90],
   tanghulu: ['山楂糖衣', 'pulp', 0xc81e2a, 0xffb07a, 26, 70],
-  friedmilk: ['香甜奶浆', 'cream', 0xfff6e0, 0xffdf9e, 30, 66],
+  friedmilk: ['香甜奶浆', 'cream', 0xfff6e0, 0xfff1d6, 18, 66],
 }
 const custom = [
   null,

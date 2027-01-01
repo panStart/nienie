@@ -296,12 +296,14 @@ export function resolve(i, recipe, f, orig) {
       },
       // 脆皮炸牛奶：金黄酥壳先掰碎，里面香甜奶浆黏稠慢流、能短拉丝。
       102: {
-        water: 0.06, slush: 0.5, grains: 0.55, cohesion: 0.72, solids: 0.7,
-        plastic: 0.78, rebound: 0.01, yieldRate: 0.34, dragLoss: 0.52,
-        glide: 0.72, stretch: 1.9, thread: 0.85, count: 76, radius: 0.037,
-        cover: 0.62, spread: 0.2, drag: 12, resistance: 1.05, shatter: 7,
-        fold: 0.95, jet: 0.78, tail: 'melt',
-        visc: 0.7, yieldSlope: 0.07, slump: 0.6,
+        // 奶浆不是整条内芯：壳破后从裂口局部涌出、摊开塌平，
+        // 低黏聚/低固形物让它失去条状骨架，高塑性不回弹成条。
+        water: 0.18, slush: 0.72, grains: 0.25, cohesion: 0.42, solids: 0.45,
+        plastic: 0.92, rebound: 0.006, yieldRate: 0.55, dragLoss: 0.46,
+        glide: 1.15, stretch: 1.35, thread: 0.7, count: 76, radius: 0.037,
+        cover: 0.9, spread: 0.42, drag: 10, resistance: 1.05, shatter: 7,
+        fold: 0.95, jet: 0.5, tail: 'melt',
+        visc: 0.42, yieldSlope: 0.035, slump: 1.25,
       },
     }[i]
     if (materialFeel) Object.assign(resolved, materialFeel)

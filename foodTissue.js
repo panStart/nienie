@@ -22,8 +22,9 @@ export const tissues = {
     spray: 0, pool: 0.09, grip: 1.08, tear: 0.82, fiber: 0,
   },
   friedmilk: {
-    surface: 6, lift: 0.62, spread: 0.2, gravity: 0.0003, support: 0.11,
-    spray: 0, pool: 0.16, grip: 1.05, tear: 0.8, fiber: 0.3,
+    // 低支撑+高摊开+成池：奶浆塌成一滩，不保持模具条形。
+    surface: 6, lift: 0.38, spread: 0.85, gravity: 0.0011, support: 0.035,
+    spray: 0, pool: 0.62, grip: 0.82, tear: 0.55, fiber: 0.18,
   },
 }
 

@@ -90,7 +90,8 @@ export function makePulp(item, m, zones, bagged, sound) {
   const spray = makeSpurt(m, bagged, P)
   let dye = null
   function spurt(x, y, dir, last = false, power = true) {
-    if (m.dry) return
+    // 炸牛奶奶浆黏稠慢涌，不喷射领头滴——那颗黄球就是它。
+    if (m.dry || item === 102) return
     spray.fire(x / size(), offset - y / size(), dir, last, power)
     active = max(1.34, active)
     version++
@@ -777,26 +778,46 @@ export function makePulp(item, m, zones, bagged, sound) {
     // 新松脱的只沿自身相对质心的方向极小外扩、按距离延迟，方向连续；
     // fresh 标记让体积渲染把新松脱质量渐入，不瞬间变多。
     if (item === 102) {
+      // 奶浆从裂口局部涌出摊开，不整条露出、不换方向：
+      // 以当前质心和主轴为准，沿长轴向内收短、垂直长轴向外摊宽、
+      // 高度塌平，条状内芯当场塌成一滩；冲量按距裂口距离衰减，
+      // 近裂口涌出最明显，远端只缓慢塌陷，不瞬间整条松脱跳位。
       let cx = 0, cy = 0
       for (const p of P) { cx += p.x; cy += p.y }
       cx /= P.length; cy /= P.length
+      let sxx = 0, syy = 0, sxy = 0
+      for (const p of P) {
+        const dx = p.x - cx, dy = p.y - cy
+        sxx += dx * dx; syy += dy * dy; sxy += dx * dy
+      }
+      const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy)
+      const ax = cos(theta), ay = sin(theta)
       for (const p of P) {
         const wasLoose = p.loose
+        const dc = hypot(p.x - u, project(p) - v)
+        const near = fall(1.15 - dc * 1.05)
         p.damage = 1
         p.hot = 1
         p.loose = true
+        p.drop = 0
         p.mix = max(0.65, p.mix)
-        if (wasLoose) continue
-        p.fresh = 1
+        p.worked = max(p.worked, 0.55 + 0.45 * near)
+        p.shear = max(p.shear, 0.5 + 0.5 * near)
+        if (wasLoose && near < 0.25) continue
+        p.fresh = wasLoose ? p.fresh : 1
         const dx = p.x - cx, dy = p.y - cy
-        const d = hypot(dx, dy) || 0.01
-        const push = 0.004 + 0.006 * p.level
-        p.kx = (dx / d) * push
-        p.ky = (dy / d) * push
-        p.kz = 0.008 + 0.01 * p.level
+        const along = dx * ax + dy * ay
+        const perp = -dx * ay + dy * ax
+        const amp = 0.35 + 0.65 * near
+        // 长轴收短、短轴摊宽：体积守恒式塌陷，方向只由自身位置决定
+        const kx = (-along * 0.055 * ax + perp * 0.11 * -ay) * amp
+        const ky = (-along * 0.055 * ay + perp * 0.11 * ax) * amp
+        p.kx = kx + (p.x - u) * 0.012 * near
+        p.ky = ky + (project(p) - v) * 0.012 * near
+        p.kz = -(0.01 + 0.03 * p.level) * amp
         p.kick = 1
         p.flight = 0
-        p.delay = min(0.35, hypot(p.x - u, project(p) - v) * 0.22)
+        p.delay = min(0.4, dc * 0.3)
         p.fan = -1
       }
       return
@@ -1057,6 +1078,16 @@ export function makePulp(item, m, zones, bagged, sound) {
         p.vx *= 0.3
         p.vy *= 0.3
         p.vz *= 0.45
+      }
+      if (item === 102 && !last) {
+        // 裂口局部涌出：奶浆压低摊开，不整段内芯顶出来。
+        p.z = min(p.z, 0.3 + 0.3 * p.level)
+        p.vx = dx * 0.05
+        p.vy = dy * 0.05
+        p.vz *= 0.25
+        p.worked = max(p.worked, 0.7)
+        p.shear = max(p.shear, 0.7)
+        p.drop = 0
       }
       if (last) {
         const speed = 0.87 + 0.21 * cos(fan * 5)
