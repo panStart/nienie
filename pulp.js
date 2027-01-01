@@ -772,6 +772,35 @@ export function makePulp(item, m, zones, bagged, sound) {
   // Locate pressure pockets in the shape the player has actually made.
   // Wet seams stretch before separating. Every jet uses existing material.
   function burstWave(u, v, dir) {
+    // 脆皮炸牛奶全出：奶浆黏稠慢流，不走随机 churn 冲量（随机 turn/
+    // roll/sweep 会让整团奶浆瞬间换方向）。已松脱的保持原位置原速度，
+    // 新松脱的只沿自身相对质心的方向极小外扩、按距离延迟，方向连续；
+    // fresh 标记让体积渲染把新松脱质量渐入，不瞬间变多。
+    if (item === 102) {
+      let cx = 0, cy = 0
+      for (const p of P) { cx += p.x; cy += p.y }
+      cx /= P.length; cy /= P.length
+      for (const p of P) {
+        const wasLoose = p.loose
+        p.damage = 1
+        p.hot = 1
+        p.loose = true
+        p.mix = max(0.65, p.mix)
+        if (wasLoose) continue
+        p.fresh = 1
+        const dx = p.x - cx, dy = p.y - cy
+        const d = hypot(dx, dy) || 0.01
+        const push = 0.004 + 0.006 * p.level
+        p.kx = (dx / d) * push
+        p.ky = (dy / d) * push
+        p.kz = 0.008 + 0.01 * p.level
+        p.kick = 1
+        p.flight = 0
+        p.delay = min(0.35, hypot(p.x - u, project(p) - v) * 0.22)
+        p.fan = -1
+      }
+      return
+    }
     const centers = [],
       jelly = m.mode === 4,
       fluid = m.mode === 3 || m.mode === 7

@@ -1906,7 +1906,9 @@ export function createToy(
     const residual =
       dry() || material.candies
         ? filling
-        : { ...filling, count: Math.min(10, filling.count), spread: 0.109 }
+        : item === 102
+          ? { ...filling, count: Math.min(4, filling.count), spread: 0.07 }
+          : { ...filling, count: Math.min(10, filling.count), spread: 0.109 }
     tear.pool = release(tear, item, amount(), residual, null, surprise, bagged())
     if (dry()) {
       pulp.flakeOrigins(tear.pool.mass)

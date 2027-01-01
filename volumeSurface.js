@@ -481,14 +481,17 @@ void main(){
 
       // Pressure islands join through their lower layers. Intact columns
       // support a lip but must not give the filling a second silhouette.
-      const mass = jet
+      // 新松脱粒子质量渐入（炸牛奶全出）：从未松脱质量平滑长到满质量，
+      // 体积守恒观感，不瞬间变多。fresh 由 pulp 全出时标记。
+      const freshK = p.fresh && released ? 0.32 + 0.68 * Math.min(1, (bodyAge || 0) / 0.8) : 1
+      const mass = (jet
         ? p.mass * min(1, (p.r / 0.108) ** 2)
         : p.loose
           ? ((p.drop ? 1 : bodyMass) + 1.12 * crystal + 1.06 * p.drop) *
             (tissue?.surface === 1 ? 1.18 : 1)
           : tissue?.surface === 1
             ? 0.52 + 0.72 * p.damage
-            : 0.18 + 0.82 * p.damage
+            : 0.18 + 0.82 * p.damage) * freshK
       const cx = clamp(p.x, -2.03, 2.03) / unit + off,
         cy = clamp(p.y, -2.03, 2.03) / unit + off,
         cz = clamp(p.z + crystal * (milk ? 0.095 : 0.087) * (1 - drop), 0.01, 1.52) / unit + 5
@@ -659,6 +662,7 @@ void main(){
     revision = -1,
     volume = 1,
     released = false,
+    bodyAge = 10,
     dyeOwner = null,
     dyeRev = -1
   function update(t, tex, baseMap, cutMap) {
@@ -667,6 +671,7 @@ void main(){
     P = body.points
     plume = body.plume
     released = body.final
+    bodyAge = body.age
     bodyMesh.visible = P.length > 0 && !m.dry
     if (!bodyMesh.visible) return
     const isOrange = t.item === 65 && !m.custom && !t.recipe

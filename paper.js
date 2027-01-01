@@ -901,6 +901,19 @@ export function makePaper(view) {
 
   // ---------- 标志性反馈（碎壳「咔滋！」/ 揉满庆祝，纯中文、无触点圈） ----------
   const SIG_DUR = { crack: 1100, full: 1600 }
+  let sigGrad = null, sigGradCtx = null
+  const sigGradCache = new Map()
+  function sigLinGrad(x0, y0, x1, y1, stops) {
+    const key = [x0, y0, x1, y1].join(',') + '|' + stops.flat().join(',')
+    let g = sigGradCache.get(key)
+    if (!g || g.ctx !== c) {
+      g = c.createLinearGradient(x0, y0, x1, y1)
+      for (const [o, col] of stops) g.addColorStop(o, col)
+      g.ctx = c
+      sigGradCache.set(key, g)
+    }
+    return g
+  }
   const sigSeed = (i, k) => {
     const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453
     return v - Math.floor(v)
@@ -910,11 +923,24 @@ export function makePaper(view) {
     return !!sig && now - sig.t >= 0 && now - sig.t < (SIG_DUR[sig.kind] || 1100)
   }
   function signatureFx(toy, cy, bagSize) {
+    // 字效画到顶层透明画布（袋子上方），不用纸面层；每帧先清顶层。
+    const ov = view.overlay, oc = view.overlayContext
+    if (ov && oc) {
+      oc.setTransform(1, 0, 0, 1, 0, 0)
+      oc.clearRect(0, 0, ov.width, ov.height)
+    }
     const sig = toy?.wear?.signature
-    if (!sig) return false
+    if (!sig) { view.uploadOverlay?.(); return false }
     const dur = SIG_DUR[sig.kind] || 1100,
       age = performance.now() - sig.t
-    if (age < 0 || age >= dur) return false
+    if (age < 0 || age >= dur) { view.uploadOverlay?.(); return false }
+    const paperCtx = c
+    if (oc) {
+      c = oc
+      c.setTransform(ov.width / w, 0, 0, ov.height / h, 0, 0)
+      c.translate(left, top)
+      c.scale(scale, scale)
+    }
     const p = age / dur
     const alpha = Math.min(1, age / 110) * (p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1)
     // 字效弹入：easeOutBack 轻回弹
@@ -957,7 +983,7 @@ export function makePaper(view) {
         ],
         -74,
         0,
-        { font, linGrad },
+        { font, linGrad: sigLinGrad },
       )
       c.font = '900 44px ' + font
       c.textAlign = 'left'
@@ -992,10 +1018,13 @@ export function makePaper(view) {
       const pw = 154,
         ph = 43
       rect(-pw / 2, -ph / 2 + 3, pw, ph, ph / 2, 'rgba(190,70,110,0.35)')
-      const g = linGrad(0, -ph / 2, 0, ph / 2, [
-        [0, '#ff7d9c'],
-        [1, '#f43f6e'],
-      ])
+      if (!sigGrad || sigGradCtx !== c) {
+        sigGrad = c.createLinearGradient(0, -ph / 2, 0, ph / 2)
+        sigGrad.addColorStop(0, '#ff7d9c')
+        sigGrad.addColorStop(1, '#f43f6e')
+        sigGradCtx = c
+      }
+      const g = sigGrad
       rect(-pw / 2, -ph / 2, pw, ph, ph / 2, g, '#fff8fa', 2.4)
       c.font = '900 25px ' + font
       c.textAlign = 'center'
@@ -1007,6 +1036,8 @@ export function makePaper(view) {
       c.restore()
     }
     c.restore()
+    c = paperCtx
+    view.uploadOverlay?.()
     return true
   }
 

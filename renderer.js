@@ -166,6 +166,18 @@ export function createRenderer(canvas) {
   back.updateMatrix()
   back.matrixAutoUpdate = false
   scene.add(back)
+  // 标志性反馈顶层：独立透明画布，renderOrder 高于袋膜(10)/贴纸，
+  // 字效星光画在这里才不会被 3D 袋子盖住（纸面层在袋子下方）。
+  const overlay = offscreen(780, 1680)
+  const overlayContext = overlay.getContext('2d')
+  const overlayTexture = filtered(new CanvasTexture(overlay), true)
+  const overlayMesh = new Mesh(new PlaneGeometry(2, 2), paperMaterial(overlayTexture))
+  overlayMesh.material.transparent = true
+  overlayMesh.renderOrder = 20
+  overlayMesh.updateMatrix()
+  overlayMesh.matrixAutoUpdate = false
+  overlayMesh.frustumCulled = false
+  scene.add(overlayMesh)
   const viewport = { value: new Vector4(0, 0, 1, -1) }
   const models = {},
     skins = {},
@@ -538,6 +550,10 @@ export function createRenderer(canvas) {
       underlay.width = canvas.width
       underlay.height = canvas.height
       uiTexture.needsUpdate = true
+      overlayTexture.dispose()
+      overlay.width = canvas.width
+      overlay.height = canvas.height
+      overlayTexture.needsUpdate = true
     }
     spin.value[2] = w / Math.max(1, h)
     renderer.setClearColor(0xfce3ea)
@@ -686,6 +702,7 @@ export function createRenderer(canvas) {
     pockets.dispose()
     shell.dispose()
     uiTexture.dispose()
+    overlayTexture.dispose()
     stickerTex.dispose()
     stickerMat.dispose()
     stickerMesh.geometry.dispose()
@@ -695,6 +712,11 @@ export function createRenderer(canvas) {
     getRow,
     hideRows,
     paper: underlay,
+    overlay,
+    overlayContext,
+    uploadOverlay() {
+      overlayTexture.needsUpdate = true
+    },
     makeListSurface() {
       const surface = offscreen(640, 1344)
       return { surface, context: surface.getContext('2d') }
