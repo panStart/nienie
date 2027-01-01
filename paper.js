@@ -901,7 +901,6 @@ export function makePaper(view) {
 
   // ---------- 标志性反馈（碎壳「咔滋！」/ 揉满庆祝，纯中文、无触点圈） ----------
   const SIG_DUR = { crack: 1100, full: 1600 }
-  let sigGrad = null, sigGradCtx = null
   const sigGradCache = new Map()
   function sigLinGrad(x0, y0, x1, y1, stops) {
     const key = [x0, y0, x1, y1].join(',') + '|' + stops.flat().join(',')
@@ -1010,29 +1009,33 @@ export function makePaper(view) {
         else disk(x, y, s * 0.3, col)
         c.restore()
       }
-      // 「揉满啦！」粉色胶囊横幅
+      // 「揉满啦！」与「咔滋！」同款双色贴纸字，字号小一档
       c.save()
       c.translate(160, cy - bagSize * 0.44)
-      c.rotate(-0.025)
+      c.rotate(-0.04)
       c.scale(pop, pop)
-      const pw = 154,
-        ph = 43
-      rect(-pw / 2, -ph / 2 + 3, pw, ph, ph / 2, 'rgba(190,70,110,0.35)')
-      if (!sigGrad || sigGradCtx !== c) {
-        sigGrad = c.createLinearGradient(0, -ph / 2, 0, ph / 2)
-        sigGrad.addColorStop(0, '#ff7d9c')
-        sigGrad.addColorStop(1, '#f43f6e')
-        sigGradCtx = c
-      }
-      const g = sigGrad
-      rect(-pw / 2, -ph / 2, pw, ph, ph / 2, g, '#fff8fa', 2.4)
-      c.font = '900 25px ' + font
-      c.textAlign = 'center'
+      const wFull = drawStickerText(
+        c,
+        [
+          { t: '揉', style: 0, size: 31, dy: 1, rot: -0.03 },
+          { t: '满', style: 1, size: 34, dy: -1.5, rot: 0.025 },
+          { t: '啦', style: 0, size: 31, dy: 1, rot: -0.02 },
+        ],
+        -62,
+        0,
+        { font, linGrad: sigLinGrad },
+      )
+      c.font = '900 30px ' + font
+      c.textAlign = 'left'
       c.textBaseline = 'middle'
-      c.fillStyle = '#fffbfc'
-      c.fillText('揉满啦！', 0, 1)
-      spark(-pw / 2 + 4, -ph / 2 + 2, 8, '#ffd166', 0.3)
-      spark(pw / 2 - 6, ph / 2 - 3, 6.5, '#ffd166', 0.9)
+      c.lineJoin = 'round'
+      c.lineWidth = 5
+      c.strokeStyle = '#fff8fa'
+      c.strokeText('！', -62 + wFull + 1, -2)
+      c.fillStyle = '#ffb703'
+      c.fillText('！', -62 + wFull + 1, -2)
+      spark(-72, -16, 7, '#ffd166', 0.3)
+      spark(70, 14, 6, '#ffd166', 0.9)
       c.restore()
     }
     c.restore()
