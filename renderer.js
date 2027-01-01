@@ -525,6 +525,8 @@ export function createRenderer(canvas) {
     pages[1].mesh.material.uniforms.opacity.value = 1
   }
   function resize(w, h) {
+    w = Math.max(1, Math.floor(w) || 1)
+    h = Math.max(1, Math.floor(h) || 1)
     // 尽量贴近屏幕原生像素密度（上限 3x），再用总像素预算兜底高分辨率屏的填充率
     const budget = Math.sqrt(3000000 / Math.max(1, w * h))
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3, Math.max(1, budget)))

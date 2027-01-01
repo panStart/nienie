@@ -308,6 +308,8 @@ export function createToy(
     targets: new Set(),
     targetHits: 0,
     after: 0,
+    signature: null,
+    fullAt: 0,
     collapse: 0,
     vent: 0,
     dirty: true,
@@ -1018,7 +1020,17 @@ export function createToy(
           0.034,
         )
       }
-    if (after) wear.after += power
+    if (after) {
+      const beforeAfter = wear.after
+      wear.after += power
+      // 揉满庆祝：揉泥进度跨过阈值只触发一次（星屑小雨 + 专属声 + 双段震动）
+      if (!restoring && !wear.fullAt && beforeAfter < 2.4 && wear.after >= 2.4) {
+        wear.fullAt = now
+        wear.signature = { kind: 'full', t: now }
+        sound.signature?.('full')
+        shake('full')
+      }
+    }
     else {
       wear.total = zones.progress()
       if (
@@ -1928,7 +1940,10 @@ export function createToy(
         strand: strand(),
       })
       reply(true, true)
-      shake('burst')
+      // 碎壳瞬间标志性反馈：「咔滋！」字效 + 粉色星光碎片 + 专属声 + 双段震动
+      wear.signature = { kind: 'crack', t: clock() }
+      sound.signature?.('crack')
+      shake('signature')
     }
     finish({
       item,
@@ -1984,7 +1999,7 @@ export function createToy(
       tear.pool.iceContact = false
       if (t - wear.pulseAt > 180) {
         wear.pulseAt = t
-        sound.detail?.('clink', 0.39)
+        sound.detail?.('snapIce', 0.39)
       }
     }
     if (tear)

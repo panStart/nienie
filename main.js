@@ -81,15 +81,21 @@ function placeholder(toy) {
     if (wanted === 'feed') setTimeout(fetchDetail, 40)
   }
 }
-function openAlbum() {
-  if (detail) {
+function openAlbum(forceLocal = false) {
+  // Feed 点图鉴只登记意图，等宿主切到详情场景后在 sync/fetchDetail 里打开；
+  // 直接切 active 会被切场景的 unmount 冲回 play 页。无宿主/进入失败才本地打开。
+  if (detail && (wanted === 'detail' || forceLocal)) {
+    pendingAlbum = false
+    pendingAlbumLocal = false
+    feed.stopDemo()
     detail.openAlbum()
     active = detail
     invalidate(true)
-  } else {
-    pendingAlbum = true
-    fetchDetail()
+    return
   }
+  pendingAlbum = true
+  if (forceLocal) pendingAlbumLocal = true
+  fetchDetail()
 }
 const feed = createFeed(game, ui, () => {
   if (detail) game.next()
@@ -102,7 +108,8 @@ let active = null,
   wanted = 'feed',
   detail = null,
   detailLoading = false,
-  pendingAlbum = false
+  pendingAlbum = false,
+  pendingAlbumLocal = false
 let paused = true,
   disposed = false,
   announced = false,
@@ -118,11 +125,29 @@ let snapshot = null,
   paintAt = -Infinity
 dy.setPreferredFramesPerSecond?.(60)
 
+let sizeRetry = null,
+  sizeRetries = 0
 function layout() {
   paperKey = null
   active?.cancel()
-  width = window.innerWidth
-  height = window.innerHeight
+  // 切场景瞬间宿主可能把视口报成 0：沿用上一帧尺寸保 canvas 非 0，
+  // 并短重试等宿主恢复真实尺寸（不依赖 resize 事件一定会来）。
+  const nextW = window.innerWidth || canvas.clientWidth || width
+  const nextH = window.innerHeight || canvas.clientHeight || height
+  if (!window.innerWidth || !window.innerHeight) {
+    if (!sizeRetry && sizeRetries < 20)
+      sizeRetry = setTimeout(() => {
+        sizeRetry = null
+        sizeRetries++
+        if (!disposed && !paused) layout()
+      }, 50)
+  } else sizeRetries = 0
+  if (!nextW || !nextH) {
+    invalidate(true)
+    return
+  }
+  width = nextW
+  height = nextH
   view.resize(width, height)
   ui.layout(width, height, snapshot, wanted)
   invalidate(true)
@@ -135,7 +160,7 @@ function invalidate(immediate = false) {
 function schedule() {
   if (!paused && !disposed && !lost && frame === null) frame = requestAnimationFrame(tick)
 }
-let drawnShadow, drawnBars, drawnGrade, paperKey, warmJob, warmed, logoStarted = false
+let drawnShadow, drawnBars, drawnGrade, paperKey, warmJob, warmed, logoStarted = false, drawnSig = null
 function prepareToy(toy) {
   if (!toy || toy.wear.cells || warmed === toy.wear || toy.hand || warmJob != null) return
   warmJob = setTimeout(() => {
@@ -197,8 +222,12 @@ function tick() {
     invalidate(true)
   // logo 开场裂壳动画期间逐帧重绘纸面（约 30fps 上限）
   const logoAnim = (ui.logoAnimating?.() ?? false) || (ui.toggleAnimating?.() ?? false)
-  if (logoAnim) { dirty = true; paperKey = null }
-  if (dirty && (listMoved || active.scrolling || (logoAnim ? t - paintAt >= 26 : t - paintAt >= 80))) {
+  // 标志性反馈动画期间约 30fps 重绘纸面，结束后多画一帧清掉字效
+  const sigAnim = ui.signatureActive?.(toy, t) ?? false
+  if (logoAnim || sigAnim) { dirty = true; paperKey = null }
+  if (sigAnim) drawnSig = toy.wear.signature
+  else if (drawnSig) { drawnSig = null; dirty = true; paperKey = null; paintAt = -Infinity }
+  if (dirty && (listMoved || active.scrolling || ((logoAnim || sigAnim) ? t - paintAt >= 26 : t - paintAt >= 80))) {
     const k = active.paperState?.()
     if (!k || k !== paperKey) {
       active.draw()
@@ -222,7 +251,7 @@ function tick() {
   if (!slide?.busy) prepareToy(toy)
   if (active.canPrime && !slide.busy) slide.prepare()
   cache.trim([toy?.item, game.current.item, slide?.incoming?.item])
-  if (moving || dirty || active.deskActive || slide?.animating || ui.logoAnimating?.() || ui.toggleAnimating?.()) schedule()
+  if (moving || dirty || sigAnim || drawnSig || active.deskActive || slide?.animating || ui.logoAnimating?.() || ui.toggleAnimating?.()) schedule()
   else last = 0
 }
 // Start only after presenting the first interactive frame. A transient failure
@@ -256,8 +285,10 @@ function fetchDetail() {
         game.next()
         pendingNext = false
       }
-      if (pendingAlbum) {
+      if (pendingAlbum && (wanted === 'detail' || pendingAlbumLocal)) {
         pendingAlbum = false
+        pendingAlbumLocal = false
+        feed.stopDemo()
         detail.openAlbum()
         active = detail
       }
@@ -269,7 +300,7 @@ function fetchDetail() {
       }
     })
     .catch((error) => {
-      if (wanted === 'detail' || pendingNext) {
+      if (wanted === 'detail' || pendingNext || pendingAlbumLocal) {
         failed = 'detail'
         invalidate(true)
       }
@@ -281,6 +312,7 @@ function fetchDetail() {
 }
 function sync() {
   active?.cancel()
+  if (wanted !== 'feed') feed.stopDemo()
   if (active === detail && detail) {
     detail.unmount()
     // All Three.js objects belong to the shared renderer. Only drop the editor.
@@ -289,8 +321,38 @@ function sync() {
   view.clearSlide()
   active = wanted === 'feed' ? feed : detail
   if (!active) fetchDetail()
+  else if (wanted === 'detail' && pendingAlbum) {
+    // Feed 图鉴意图：进详情后打开图鉴（unmount 已在上面执行，不会再冲掉）
+    pendingAlbum = false
+    pendingAlbumLocal = false
+    detail.openAlbum()
+  }
+  if (wanted === 'feed') {
+    // 回 Feed 清掉过期意图，避免下次进详情误开图鉴
+    pendingAlbum = false
+    pendingAlbumLocal = false
+  }
   snapshot = dy.refreshSafeArea() ?? dy.getSafeArea()
   layout()
+  if (wanted === 'feed') {
+    // 回 Feed 强制出帧：清纸面缓存与节流，canvas 尺寸为 0 或已变化则下一帧重排
+    paperKey = null
+    last = 0
+    invalidate(true)
+    schedule()
+    requestAnimationFrame(() => {
+      if (disposed || paused || wanted !== 'feed') return
+      if (
+        canvas.width === 0 ||
+        canvas.height === 0 ||
+        (window.innerWidth && window.innerWidth !== width) ||
+        (window.innerHeight && window.innerHeight !== height)
+      ) {
+        layout()
+        invalidate(true)
+      }
+    })
+  }
 }
 function pause() {
   paused = true
@@ -309,7 +371,8 @@ function lifecycle(s) {
     changed = next !== wanted
   wanted = next
   if (!s.visible) {
-    if (archiveInterval === 0) archive.flush()
+    archive.flush()
+    feed.stopDemo()
     pause()
     return
   }
@@ -319,6 +382,8 @@ function lifecycle(s) {
   if (changed || !active || active !== (wanted === 'feed' ? feed : detail)) sync()
   else if (resume) {
     last = 0
+    snapshot = dy.refreshSafeArea() ?? dy.getSafeArea()
+    layout()
     invalidate(true)
   }
   if (s.type === 'show') {
@@ -387,6 +452,8 @@ canvas.addEventListener('webglcontextrestored', () => {
   invalidate(true)
 })
 window.addEventListener('pagehide', (event) => {
+  const flushing = archive.flush()
+  feed.stopDemo()
   if (event?.persisted) {
     pause()
     return
@@ -398,8 +465,8 @@ window.addEventListener('pagehide', (event) => {
   dy.offLifecycleChange(lifecycle)
   canvas.removeEventListener('wheel', wheel)
   for (const name of events) canvas.removeEventListener(name, pointer)
-  if (archiveInterval === 0) archive.flush()
-  archive.dispose()
+  if (flushing?.finally) flushing.finally(() => archive.dispose())
+  else archive.dispose()
   sound.dispose()
   view.dispose()
 })
@@ -408,6 +475,7 @@ window.addEventListener('pageshow', () => {
     paused = false
     sound.setVisible(true)
     last = 0
+    layout()
     invalidate(true)
   }
 })

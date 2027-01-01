@@ -256,6 +256,7 @@ export function resolve(i, recipe, f, orig) {
         glide: 0.62, stretch: 2.3, thread: 1.4, count: 84, radius: 0.036,
         cover: 0.82, spread: 0.16, drag: 14, resistance: 0.92, shatter: 3,
         fold: 1.05, jet: 0.72, tail: 'melt',
+        visc: 0.9, yieldSlope: 0.09, slump: 0.5,
       },
       // 冰镇西瓜：自由汁水最多、冰粒粗、黏聚低，破壳后快速铺开摊平。
       16: {
@@ -264,6 +265,7 @@ export function resolve(i, recipe, f, orig) {
         glide: 1.85, stretch: 1.25, thread: 0, count: 88, radius: 0.034,
         cover: 0.92, spread: 0.31, drag: 6.5, resistance: 0.95, shatter: 8,
         fold: 0.72, jet: 1.18, tail: 'stream',
+        visc: 0.15, yieldSlope: 0.02, slump: 1.6,
       },
       // 糖壳草莓：糖衣先脆裂，里面是带籽果浆，黏度中等、能短拉丝。
       12: {
@@ -272,6 +274,7 @@ export function resolve(i, recipe, f, orig) {
         glide: 1.05, stretch: 2.0, thread: 1.1, count: 60, radius: 0.04,
         cover: 0.88, spread: 0.27, drag: 9.5, resistance: 1.35, shatter: 7,
         fold: 0.9, jet: 1.02, tail: 'burstJuice',
+        visc: 0.45, yieldSlope: 0.05, slump: 1.0,
       },
       // 菠萝包：酥皮碎渣多、黄油只成薄膜，压下去基本不回弹、不流淌。
       80: {
@@ -280,6 +283,7 @@ export function resolve(i, recipe, f, orig) {
         glide: 0.5, stretch: 1.15, thread: 0.42, count: 92, radius: 0.034,
         cover: 0.34, spread: 0.24, drag: 15, resistance: 0.88, shatter: 6,
         fold: 0.78, jet: 0.62, tail: 'crackle',
+        visc: 0.8, yieldSlope: 0.12, slump: 0.35,
       },
       // 糖葫芦：糖衣最硬、最脆，崩开碎片多；山楂肉酸黏但不稀。
       101: {
@@ -288,6 +292,7 @@ export function resolve(i, recipe, f, orig) {
         glide: 0.88, stretch: 1.7, thread: 0.9, count: 68, radius: 0.038,
         cover: 0.72, spread: 0.22, drag: 11, resistance: 1.65, shatter: 10,
         fold: 0.82, jet: 0.92, tail: 'crackle',
+        visc: 0.55, yieldSlope: 0.06, slump: 0.7,
       },
       // 脆皮炸牛奶：金黄酥壳先掰碎，里面香甜奶浆黏稠慢流、能短拉丝。
       102: {
@@ -296,6 +301,7 @@ export function resolve(i, recipe, f, orig) {
         glide: 0.72, stretch: 1.9, thread: 0.85, count: 76, radius: 0.037,
         cover: 0.62, spread: 0.2, drag: 12, resistance: 1.05, shatter: 7,
         fold: 0.95, jet: 0.78, tail: 'melt',
+        visc: 0.7, yieldSlope: 0.07, slump: 0.6,
       },
     }[i]
     if (materialFeel) Object.assign(resolved, materialFeel)

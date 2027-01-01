@@ -156,12 +156,22 @@ export function createArchive(sdk, changed, saveInterval = 3050) {
     stopped = false
   let lastRead = -Infinity,
     lastWrite = -Infinity,
-    note = ''
+    note = '',
+    inFlight = null,
+    readFlight = null
   function queue() {
     if (!loaded || !dirty || writing || timer !== null || stopped) return
     timer = setTimeout(save, Math.max(0, saveInterval - (Date.now() - lastWrite)))
   }
-  async function save() {
+  function save() {
+    const run = doSave()
+    inFlight = run
+    run.finally(() => {
+      if (inFlight === run) inFlight = null
+    })
+    return run
+  }
+  async function doSave() {
     timer = null
     if (stopped || !dirty || !loaded || writing) return
     // Deletion marks only reconcile edits made before the cloud read completes.
@@ -191,7 +201,15 @@ export function createArchive(sdk, changed, saveInterval = 3050) {
       }
     }
   }
-  async function read() {
+  function read() {
+    const run = doRead()
+    readFlight = run
+    run.finally(() => {
+      if (readFlight === run) readFlight = null
+    })
+    return run
+  }
+  async function doRead() {
     if (stopped || loaded || reading || Date.now() - lastRead < 3050) return
     reading = true
     lastRead = Date.now()
@@ -236,10 +254,21 @@ export function createArchive(sdk, changed, saveInterval = 3050) {
       if (!loaded) read()
       else queue()
     },
-    flush() {
-      if (!loaded || !dirty || writing || stopped) return
+    flush(retried = false) {
+      // hide/pagehide 时立即落盘：不等防抖计时器；正在写/读则等其完成后补写一次
+      if (stopped) return
       clearTimeout(timer)
-      return save()
+      timer = null
+      if (writing && inFlight) return inFlight.then(() => this.flush(retried))
+      if (!loaded) {
+        if (reading && readFlight) return readFlight.then(() => this.flush(retried))
+        return
+      }
+      if (!dirty) return
+      // 本次落盘期间又有新写入时再补写一次（只补一次，失败靠计时器重试）
+      return save().then(() => {
+        if (!retried && dirty && !stopped) return this.flush(true)
+      })
     },
     dispose() {
       stopped = true

@@ -35,7 +35,11 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     const data = game.archive.data
     if (id === 'again') game.restart()
     else if (id === 'next') next()
-    else if (id === 'wrap') game.toggleWrap()
+    else if (id === 'wrap-on' || id === 'wrap-off') {
+      // 分段点已选半区无动作（不切换、不出声）；点另一半才切换
+      if ((id === 'wrap-on') !== game.current.bagged) game.toggleWrap()
+      return true
+    }
     else if (id === 'mute') game.toggleMute()
     else if (id === 'vibration') game.toggleHaptics()
     else if (id === 'help') {
@@ -43,17 +47,19 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
       game.redraw?.()
       return true
     } else if (id === 'album') {
-      // 宿主支持时进入详情场景；H5 预览等无宿主场景下回退到本地图鉴
+      // 先登记图鉴意图（pendingAlbum），进详情场景后由 main 消费并打开图鉴；
+      // 无宿主或进入失败时才在本地打开，避免意图被切场景的 unmount 冲掉。
       let requested = false
       try {
         if (typeof dy.enterDetail === 'function') {
+          openAlbum?.()
           const pending = dy.enterDetail()
-          if (pending && typeof pending.catch === 'function') pending.catch(() => openAlbum?.())
-          else openAlbum?.()
+          if (pending && typeof pending.catch === 'function')
+            pending.catch(() => openAlbum?.(true))
           requested = true
         }
       } catch {}
-      if (!requested) openAlbum?.()
+      if (!requested) openAlbum?.(true)
     } else if (id && id.startsWith('open')) {
       const i = Number(id.slice(4))
       if (regular.includes(i) && i !== game.current.item) {
@@ -141,11 +147,12 @@ export function createFeed(game, ui, next = () => game.next(), openAlbum = null)
     ui.hintText(hint, L.hintY, { hand: true, size: 12.5 })
     ui.actionRow(L.toggleY, t.bagged, 'again')
     ui.hintText('进入详情，双手滑着捏更解压', L.guideY, { size: 11.5, cx: 146, color: '#b06a86' })
+    ui.signatureFx?.(t, L.cy, L.bagSize)
     if (ui.helpOpen) ui.help()
   }
   return {
     get toy() { return game.current },
-    input, draw,
+    input, draw, stopDemo,
     cancel() { down = null; game.current.cancel() },
   }
 }

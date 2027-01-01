@@ -112,10 +112,20 @@ export function stir(pool, x, y, dx, dy, press) {
       p.vx += (p.x - x) * f
       p.vy += (p.y - y) * f
     } else {
-      p.x = clamp(p.x + dx * gain * weight, -pouchWall(), pouchWall())
-      p.y = clamp(p.y + dy * gain * weight, -pouchWall() * 1.03, pouchWall() * 1.03)
-      p.vx += dx * 2 * q
-      p.vy += dy * 2 * q
+      // Viscous carry: only the film touching the finger moves at
+      // once; the rest is dragged by velocity and arrives late,
+      // stretching into a trailing wake instead of teleporting as
+      // one rigid clump. Strandier fillings lag more.
+      const film = 0.42 - 0.18 * Math.min(1, pool.strand)
+      p.x = clamp(p.x + dx * gain * weight * film, -pouchWall(), pouchWall())
+      p.y = clamp(p.y + dy * gain * weight * film, -pouchWall() * 1.03, pouchWall() * 1.03)
+      p.vx += dx * (5.2 - 2.4 * Math.min(1, pool.strand)) * q
+      p.vy += dy * (5.2 - 2.4 * Math.min(1, pool.strand)) * q
+      // Wake: pieces just behind the stroke keep being pulled along
+      // after the finger has passed, thinning the trail out.
+      p.wake = Math.max(p.wake || 0, q)
+      p.wakeX = dx
+      p.wakeY = dy
     }
     p.spin += (dx * (p.y - y) - dy * (p.x - x)) * 710
     if (pool.bagged) contain(p)
@@ -130,8 +140,14 @@ export function stir(pool, x, y, dx, dy, press) {
 export function stepPool(pool, dt) {
   pool.age += dt
   pool.settled += dt
-  if (pool.settled > 2.35 || (pool.energy < 0.0014 && pool.age > 1)) return false
+  if (pool.settled > 4.5 || (pool.energy < 0.0006 && pool.age > 1)) return false
   const ps = pool.mass
+  // Slow slump: a settled mound keeps spreading under its own
+  // weight for a few seconds instead of freezing mid-shape.
+  let ccx = 0, ccy = 0
+  for (const p of ps) { ccx += p.x; ccy += p.y }
+  ccx /= ps.length; ccy /= ps.length
+  const creep = pool.age > 0.4 ? dt * (pool.wet ? 0.05 : 0.016 + 0.02 * Math.min(1, pool.strand)) : 0
   const resist = Math.exp(-pool.drag * dt)
   let energy = 0
   for (let i = 0; i < ps.length; i++) {
@@ -155,21 +171,40 @@ export function stepPool(pool, dt) {
       ) {
         pool.iceContact = true
       }
-      const k = dt * clamp((d - rest) / d, -1.6, 0.48) * (d < rest ? 39 : pool.strand * 4.7)
+      // Strand necking: attraction fades as the thread thins and
+      // gives up entirely past ~2.6 rest lengths, so pulled-apart
+      // pieces snap free instead of springing back forever.
+      const neck = pool.strand && d > rest ? Math.max(0, 1 - (d / (rest * 2.6)) ** 4) : 1
+      const k = dt * clamp((d - rest) / d, -1.6, 0.48) * (d < rest ? 39 : pool.strand * 4.7 * neck)
       a.vx += dx * k
       a.vy += dy * k
       b.vx -= dx * k
       b.vy -= dy * k
+      // Viscous coupling: neighbours share velocity, so the pool
+      // flows as a continuous mass with internal shear rather than
+      // bouncing piece against piece.
+      if (d < rest * 1.9) {
+        const visc = dt * (pool.wet ? 2.2 : 5.5 + 4 * Math.min(1, pool.strand)) * (1 - d / (rest * 1.9))
+        const mx = (b.vx - a.vx) * visc * 0.5, my = (b.vy - a.vy) * visc * 0.5
+        a.vx += mx; a.vy += my; b.vx -= mx; b.vy -= my
+      }
       if (d < rest * 1.17 && pool.mix > 0) {
         const tint = (b.pigment - a.pigment) * dt * 0.34 * pool.mix
         a.pigment += tint
         b.pigment -= tint
       }
     }
+    if (a.wake > 0.01) {
+      // Trailing wake decays over ~0.3s, still pulling the film
+      // along the stroke after the finger leaves.
+      a.vx += a.wakeX * a.wake * dt * 3.1
+      a.vy += a.wakeY * a.wake * dt * 3.1
+      a.wake *= Math.exp(-dt * 4.2)
+    }
     a.vx = clamp(a.vx * resist, -1.7, 1.7)
     a.vy = clamp(a.vy * resist, -1.7, 1.7)
-    a.x = clamp(a.x + dt * a.vx, -pouchWall(), pouchWall())
-    a.y = clamp(a.y + dt * a.vy, -pouchWall() * 1.03, pouchWall() * 1.03)
+    a.x = clamp(a.x + dt * a.vx + (a.x - ccx) * creep, -pouchWall(), pouchWall())
+    a.y = clamp(a.y + dt * a.vy + (a.y - ccy) * creep, -pouchWall() * 1.03, pouchWall() * 1.03)
     if (pool.bagged) contain(a)
     a.spin = clamp(a.spin * resist, -16, 16)
     a.rot += a.spin * dt

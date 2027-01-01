@@ -38,6 +38,12 @@ export function makePulp(item, m, zones, bagged, sound) {
     age = 10
   const [, , frequency, , penetration] = params[item]
   const grip = new Map()
+  // Viscous-flow parameters: explicit per-food values from feel.js,
+  // derived from cohesion/water/solids for custom fillings.
+  const visc = m.visc ?? clamp(0.15 + 0.75 * m.cohesion * (1 - m.water) + 0.25 * (m.solids || 0), 0.05, 1)
+  const yieldSlope = m.yieldSlope ?? 0.02 + 0.16 * visc * (0.4 + 0.6 * (m.grains || 0))
+  const slumpRate = 0.012 * (m.slump ?? clamp(1.7 - 1.5 * visc, 0.3, 1.7)) * (1.25 - visc)
+  let creepFlow = 0
   // Only the skin of the moving contact sticks to the fingertip. A
   // point that slides out of this patch immediately rejoins the solver.
   const contact = []
@@ -160,6 +166,9 @@ export function makePulp(item, m, zones, bagged, sound) {
       drop: 0,
       trailX: 0,
       trailY: 0,
+      wake: 0,
+      wakeX: 0,
+      wakeY: 0,
       loose: false,
       h: 0,
       next: -1,
@@ -312,9 +321,16 @@ export function makePulp(item, m, zones, bagged, sound) {
     const exposed = pin.loose || final
     const compress =
       0.283 * (1 - Math.exp((-0.58 * strength * m.depth) / (exposed ? 1 : 0.82 + 0.18 * m.shellDepth)))
+    let displacedVol = 0
+    const rim = []
     for (const p of P) {
       const dist = hypot(p.x - pivot.x, (p.y - pivot.y) * ct + (p.z - pivot.z) * st)
       if (dist > rad * 1.65) continue
+      // Ring just outside the fingertip: it receives the volume the
+      // dent pushes out, so pressing bulges the rim up instead of
+      // deleting material (granular mash compacts a little).
+      if (skin && exposed && dist > rad * 0.72 && p.loose && !p.drop)
+        rim.push([p, fall(1 - abs(dist / rad - 1.12) * 2.6) * (0.35 + 0.65 * p.level)])
       const w = fall(1.24 - dist / rad)
       if (w <= 0) continue
       const w0 = w * (0.71 + 0.29 * p.level)
@@ -333,7 +349,9 @@ export function makePulp(item, m, zones, bagged, sound) {
           (item === 100 && !exposed ? 0.42 : 1)
         p.x += (p.x - pivot.x) * outward
         p.y += (p.y - pivot.y) * outward + push * st * 0.32
+        const zBefore = p.z
         p.z = max(0.057, p.z - push)
+        displacedVol += (zBefore - p.z) * (0.4 + 0.6 * p.level)
         p.vz -= push * 0.04
         p.hot = w
         if (exposed || p.damage > 0.12) {
@@ -342,9 +360,17 @@ export function makePulp(item, m, zones, bagged, sound) {
         }
       }
     }
+    if (displacedVol > 0 && rim.length) {
+      const compaction = clamp(0.3 * (m.grains || 0) + 0.08 * (1 - m.cohesion), 0.04, 0.38)
+      let total = 0
+      for (const [, w] of rim) total += w
+      if (total > 0)
+        for (const [p, w] of rim) p.z = min(max(p.z, 0.62 + 0.38 * p.level), p.z + min(0.085, (displacedVol * (1 - compaction) * w) / total))
+    }
     grip.set(id, {
       x,
       y,
+      born: now,
       downX: x,
       downY: y,
       pin: pivot,
@@ -364,11 +390,13 @@ export function makePulp(item, m, zones, bagged, sound) {
       // Only the pressed material recoils. Never redirect an airborne jet.
       for (const { p, w } of g.pts)
         if (!p.kick && !p.delay && !p.flight) {
-          p.vz += m.bounce * w * min(0.032, 0.011 + 0.16 * max(0, p.w - p.z))
+          p.vz += m.bounce * (1 - 0.72 * m.plastic) * w * min(0.032, 0.011 + 0.16 * max(0, p.w - p.z))
           if (m.mode === 4 && p.loose) p.reb = max(p.reb, w * p.level)
           p.hot = max(p.hot, w)
         }
-      active = max(active, 0.69)
+      // Release starts the slow slump, not a freeze: keep solving
+      // while creep flow is still measurable (tick extends further).
+      active = max(active, final ? 1.6 + 1.8 * (1 - visc) : 0.69)
     }
     if (g?.sweeping && m.mode === 4) {
       // The recoil starts at the last touch, not the down point.
@@ -535,9 +563,15 @@ export function makePulp(item, m, zones, bagged, sound) {
       // the finger. Only the wet fraction slides straight through the lane.
       const ridge = grain * work * skim * (0.83 * roll + 0.62 * bank)
       const drift = grain * work * skim * across * (0.77 + 0.93 * max(0, along))
+      // Kneading must not manufacture height: upward lift fades as
+      // the pile grows, so repeated strokes spread and fold the mass
+      // instead of stacking it into ever taller clumps. The lane
+      // behind the finger thins into a trailing film (the wake).
+      const wakeZone = thick && p.loose ? fall(1 - abs(along + 0.58) * 2.1) * lane * skim : 0
       const dz =
-        lift +
+        (lift > 0 ? lift * clamp(1.14 - p.z, 0.1, 1) : lift) +
         ridge -
+        step * 0.055 * wakeZone * (1.15 - visc) -
         press * (liquid ? 1.08 - 0.49 * m.paste : jelly ? 0.74 : 0.68 + 0.48 * lane) +
         step * fold * tuck * 0.69
       const z0 = p.z
@@ -552,6 +586,13 @@ export function makePulp(item, m, zones, bagged, sound) {
       p.hot = max(p.hot, w)
       p.mix = clamp(p.mix + work * (0.84 + m.plastic))
       if (thick && p.loose) p.shear = max(p.shear, w * skim * (0.31 + 0.69 * level))
+      if (wakeZone > 0.04) {
+        // Delayed viscous drag: material behind the fingertip keeps
+        // creeping along the stroke after the finger has passed,
+        // leaving a smeared trail instead of a clean cut.
+        const wk = wakeZone * (0.35 + 0.65 * visc)
+        if (wk > p.wake) { p.wake = wk; p.wakeX = ux; p.wakeY = uy }
+      }
       if (jelly && p.loose) p.shear = max(p.shear, w * (0.51 + 0.49 * level))
       if (p.drop && work > 0.0001) {
         const k = min(1, work * 8)
@@ -576,7 +617,8 @@ export function makePulp(item, m, zones, bagged, sound) {
           fall(1.35 - 1.65 * radial) *
           (0.043 + 0.957 * skim) *
           (0.37 + 0.63 * level) *
-          (0.97 - 0.43 * m.water)
+          (0.97 - 0.43 * m.water) *
+          (0.72 + 0.5 * visc)
         if (stick > 0.01) {
           p.traction = stick
           p.targetX = p.x
@@ -1093,10 +1135,17 @@ export function makePulp(item, m, zones, bagged, sound) {
     version++
     return [(cx + shift * ux) * k, (offset - cy - shift * uy) * k]
   }
+  const squeezeRim = []
   function squeeze(a, load, step) {
     if (!a || load < 0.02) return
     const u = a.x / size(),
       v = offset - a.y / size()
+    // Two passes for volume conservation: measure what the dent
+    // actually displaced, then return it (minus a little granular
+    // compaction) as a bulge on the rim ring. Pressing used to
+    // delete height; now the mass visibly escapes sideways and up.
+    let displacedVol = 0
+    squeezeRim.length = 0
     for (const p of P) {
       const dx = p.x - u,
         dy = project(p) - v,
@@ -1104,19 +1153,14 @@ export function makePulp(item, m, zones, bagged, sound) {
       if (rr > 0.38 || p.flight > 0) continue
       const d = sqrt(rr),
         w = fall(1.16 - 3.34 * d) * load
-      const press = max(0, p.z - 0.35 + 0.19 * m.soft)
-      // A displaced ridge lifts at the free surface. Limit its extra
-      // height by material depth so that holding still cannot pump up
-      // a hollow ring from underneath the contact.
+      const press = max(0, p.z - 0.24 + 0.19 * m.soft)
       const crest = m.dry ? 1 : p.level * p.level * fall((p.w + 0.23 - p.z) * 5.1)
-      p.z +=
-        ((m.tissue && !m.tissue.spray ? 0.029 : m.mode === 5 ? 0.041 : m.mode === 3 ? 0.008 : 0.023) *
-          load *
-          load *
-          fall(1 - abs(d - 0.38) * 6) *
-          crest -
-          min(0.034 + 0.026 * m.depth, 0.29 * press) * w) *
-        step
+      const rimW = fall(1 - abs(d - 0.38) * 6) * crest * (0.3 + 0.7 * p.level)
+      if (rimW > 0.01 && (p.loose || final)) squeezeRim.push(p, rimW)
+      const dent = min(0.05 + 0.03 * m.depth, 0.34 * press) * w * step
+      const zBefore = p.z
+      p.z = max(0.057, p.z - dent)
+      displacedVol += (zBefore - p.z) * (0.4 + 0.6 * p.level)
       // Displace mainly the crown. Repeated pressure on the lowest
       // particles used to punch a hole right through the middle.
       const flatten =
@@ -1127,6 +1171,16 @@ export function makePulp(item, m, zones, bagged, sound) {
         p.worked = clamp(p.worked + w * 0.008 * step)
         if (p.grit) mill(p, 0.009 * w * step)
       }
+    }
+    if (displacedVol > 0 && squeezeRim.length) {
+      const compaction = clamp(0.3 * (m.grains || 0) + 0.08 * (1 - m.cohesion), 0.04, 0.38)
+      let total = 0
+      for (let i = 1; i < squeezeRim.length; i += 2) total += squeezeRim[i]
+      if (total > 0)
+        for (let i = 0; i < squeezeRim.length; i += 2) {
+          const p = squeezeRim[i]
+          p.z = min(max(p.z, 0.66 + 0.36 * p.level), p.z + min(0.014 * step, (displacedVol * (1 - compaction) * squeezeRim[i + 1]) / total))
+        }
     }
   }
   function solve(step, h) {
@@ -1215,6 +1269,13 @@ export function makePulp(item, m, zones, bagged, sound) {
       p.x += p.vx * step
       p.y += p.vy * step
       p.z += p.vz * step
+      if (p.wake > 0.01 && p.loose && !air) {
+        const drag = p.wake * 0.0038 * step * (0.45 + visc)
+        p.x += p.wakeX * drag
+        p.y += (p.wakeY * drag) / ct
+        p.z = max(0.057, p.z - p.wake * 0.0011 * step * (1.1 - visc))
+        p.wake *= Math.pow(0.955, step)
+      }
       p.hot *= cool
       if (air) {
         p.flight -= step / 60
@@ -1232,6 +1293,10 @@ export function makePulp(item, m, zones, bagged, sound) {
     }
     if (fibers.length) tension(fibers, step)
     if (h?.press) squeeze(h.a, h.load, step)
+    else if (final && grip.size === 1) {
+      const g = grip.values().next().value
+      if (g && !g.sweeping) squeeze(g, clamp((now - (g.born ?? now) - 0.12) * 1.5, 0, 1) * 0.9, step)
+    }
     hash()
     for (let rep = 0; rep < 2; rep++) {
       for (let i = bonds.length - 1; i >= 0; i--) {
@@ -1268,6 +1333,12 @@ export function makePulp(item, m, zones, bagged, sound) {
           remove(i)
           a.damage = max(0.39, a.damage)
           b.damage = max(0.39, b.damage)
+          if (m.thread && damage > 0.3) {
+            // Snapped filament ends whip back into their own mass.
+            const whip = (0.003 * m.thread) / d
+            a.vx -= dx * whip; a.vy -= dy * whip; a.vz += 0.002
+            b.vx += dx * whip; b.vy += dy * whip; b.vz += 0.002
+          }
           continue
         }
         const strain = d - l.r
@@ -1309,7 +1380,15 @@ export function makePulp(item, m, zones, bagged, sound) {
           l.interface ? damage * (m.dry ? 0.46 : m.ribbon ? 0.38 : 0.16) : 0,
         )
         const recovery = base && strain > 0 ? (0.051 + 0.065 * bind) * fall((d - 0.123) * 11) : 0
-        const f = ((((k + support) * l.k * (1 - slip) + recovery) * strain) / d) * (1 - 0.7 * sliding)
+        // Viscous strand tension: a stretched bond in a thread food
+        // pulls like a thinning filament — force rises, necks, then
+        // fades before the bond snaps at its stretch limit.
+        let threadPull = 0
+        if (m.thread && strain > l.orig * 0.5 && damage > 0.3 && a.flight <= 0 && b.flight <= 0) {
+          const neck = max(0, 1 - (d / (l.orig * limit * 0.95)) ** 4)
+          threadPull = 0.018 * m.thread * neck * (strain / d)
+        }
+        const f = ((((k + support) * l.k * (1 - slip) + recovery) * strain) / d + threadPull) * (1 - 0.7 * sliding)
         a.x += dx * f
         a.y += dy * f
         a.z += dz * f
@@ -1356,12 +1435,18 @@ export function makePulp(item, m, zones, bagged, sound) {
                     fall(separation * 74) *
                     fall((0.05 - separation) * 31) *
                     fall((0.185 - d) * 60)
-              if (separation < 0.019 && a.loose && b.loose && a.flight <= 0 && b.flight <= 0) {
-                // Dissipate relative motion, preserving the pair's mean velocity.
+              if (separation < 0.055 && a.loose && b.loose && a.flight <= 0 && b.flight <= 0 && !a.drop && !b.drop) {
+                // Viscous coupling (XSPH-style): neighbours share
+                // motion over a wider shell, preserving the pair's
+                // mean velocity. Shear-thinning: slow relative motion
+                // sticks (thick mash), fast shear lets it flow.
+                const rel =
+                  abs(dx - (b.px - a.px)) + abs(dy - (b.py - a.py)) + abs(dz - (b.pz - a.pz))
                 const viscous =
-                  (0.009 + 0.033 * bind) *
+                  (0.008 + 0.075 * visc) *
                   (1 - max(a.traction, b.traction)) *
-                  fall((0.019 - separation) * 56)
+                  fall((0.055 - separation) * 20) /
+                  (1 + rel * 110)
                 const tx = (dx - (b.px - a.px)) * viscous,
                   ty = (dy - (b.py - a.py)) * viscous,
                   tz = (dz - (b.pz - a.pz)) * viscous
@@ -1384,13 +1469,59 @@ export function makePulp(item, m, zones, bagged, sound) {
                   ty = v - along * dy,
                   tz = w - along * dz
                 const slip = sqrt(tx * tx + ty * ty + 1e-10)
-                const mu = min(0.37 * grains, ((gap - d) * grains * (0.54 + 0.32 * m.solids)) / slip)
+                // Stick-slip: below the static threshold grains lock
+                // (sandy mash holds a shape); once slipping they must
+                // dilate — climb over each other — which puffs the
+                // contact apart and mills the grains finer.
+                const stick = slip < 0.0016 * grains
+                const mu = stick
+                  ? min(0.85, 0.37 * grains + 0.3)
+                  : min(0.37 * grains, ((gap - d) * grains * (0.54 + 0.32 * m.solids)) / slip)
                 a.x += tx * mu
                 a.y += ty * mu
                 a.z += tz * mu
                 b.x -= tx * mu
                 b.y -= ty * mu
                 b.z -= tz * mu
+                if (!stick) {
+                  const dil = min(0.0012, slip * 0.05 * grains * (1 - 0.5 * (a.crushed + b.crushed)))
+                  a.x -= (dx / d) * dil
+                  a.y -= (dy / d) * dil
+                  a.z -= (dz / d) * dil * 0.25
+                  b.x += (dx / d) * dil
+                  b.y += (dy / d) * dil
+                  b.z += (dz / d) * dil * 0.25
+                  mill(a, slip * 0.025 * grains)
+                  mill(b, slip * 0.025 * grains)
+                }
+              }
+              // Yield-stress surface flow: slopes steeper than the
+              // material can hold creep downhill, exchanging height
+              // antisymmetrically (volume conserved) and spreading
+              // sideways. Gentle slopes stand — mash keeps a peak,
+              // juice does not. This is both the anti-clump flow
+              // while kneading and the slow slump after release.
+              if (
+                a.loose && b.loose && a.flight <= 0 && b.flight <= 0 && !a.drop && !b.drop &&
+                (a.cap || a.level > 0.45) && (b.cap || b.level > 0.45) &&
+                dx * dx + dy * dy > 0.003
+              ) {
+                const slope = a.z - b.z
+                const excess = abs(slope) - yieldSlope * (0.55 + 0.45 * min(a.level, b.level))
+                if (excess > 0) {
+                  const workedAvg = 0.3 + 0.7 * max(a.worked, b.worked)
+                  const flow = min(excess * 0.2, excess * slumpRate * workedAvg * step * 8)
+                  const dir = slope > 0 ? 1 : -1
+                  a.z -= dir * flow
+                  b.z += dir * flow
+                  const hd = sqrt(dx * dx + dy * dy) + 1e-6
+                  const spread = flow * 0.32
+                  a.x += (dx / hd) * spread * dir
+                  a.y += (dy / hd) * spread * dir
+                  b.x -= (dx / hd) * spread * 0.45 * dir
+                  b.y -= (dy / hd) * spread * 0.45 * dir
+                  creepFlow += flow
+                }
               }
               a.x += dx * f
               a.y += dy * f
@@ -1472,7 +1603,7 @@ export function makePulp(item, m, zones, bagged, sound) {
     // Suppress residual contact noise once the pressure has dissipated.
     // This acts only on the unused part of the time step, never on the
     // finger displacement, jet or the initial recoil.
-    const still = final && age > 0.8 && quiet > 0.14
+    const still = final && age > 0.8 && quiet > 0.14 && creepFlow < 0.004
     const decay = still ? fall((quiet - 0.14) / (fluid ? 0.63 : jelly ? 0.55 : 0.42)) : 0
     for (const p of P) {
       if (p.delay > 0 || p.ray) continue
@@ -1509,6 +1640,8 @@ export function makePulp(item, m, zones, bagged, sound) {
     }
     const wasSpraying = spray.samples.length > 0
     const spraying = spray.tick(dt, size())
+    if (creepFlow > 0.004 && final && !grip.size) active = max(active, 0.4)
+    creepFlow = 0
     active -= dt
     acc = min(0.05, acc + dt)
     if (acc >= 0.0075) {

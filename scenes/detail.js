@@ -144,11 +144,18 @@ export function createDetail(game, ui) {
     page = 'edit'
   }
   function action(id) {
+    // 分段点已选半区无动作：不取消手势、不出声、不切换
+    if (
+      (id === 'wrap-on' || id === 'wrap-off') &&
+      page === 'play' &&
+      (id === 'wrap-on') === game.current.bagged
+    )
+      return
     cancel()
     if (page === 'edit' && id.startsWith('wrap-') && (draft.wrap === 2) !== (id === 'wrap-2')) {
       const sealing = id === 'wrap-2'
       game.sound.one(sealing ? 'bagSeal' : 'bagOpen', sealing ? 0.74 : 0.82)
-    } else if (id !== 'wrap' && id !== 'mute') game.sound.fx('tap')
+    } else if (id !== 'wrap-on' && id !== 'wrap-off' && id !== 'mute') game.sound.fx('tap')
     const data = game.archive.data
     if (page === 'mix') {
       const result = mix.handle(id)
@@ -172,8 +179,9 @@ export function createDetail(game, ui) {
         game.toggleMute()
         if (!data.muted) game.sound.fx('tap')
         break
-      case 'wrap':
-        game.toggleWrap()
+      case 'wrap-on':
+      case 'wrap-off':
+        if ((id === 'wrap-on') !== game.current.bagged) game.toggleWrap()
         break
       case 'speech':
         game.toggleSpeech()
@@ -558,6 +566,7 @@ export function createDetail(game, ui) {
     const hint = slide.error ? '加载没成，点一下再试' : slide.waiting ? '马上好…' : status(t, game.clock())
     ui.hintText(hint, L.hintY, { hand: false, size: 12.5 })
     ui.actionRow(L.toggleY, t.bagged, 'reset')
+    ui.signatureFx?.(t, L.cy, L.bagSize)
     if (ui.helpOpen) ui.help()
   }
 
@@ -617,6 +626,8 @@ export function createDetail(game, ui) {
         slide.waiting,
         slide.error,
         ui.helpOpen,
+        t.wear.signature?.kind,
+        t.wear.signature ? Math.floor((game.clock() - t.wear.signature.t) / 33) : 0,
       ].join('|')
     },
     get deskActive() {

@@ -689,7 +689,9 @@ export function makePaper(view) {
     c.fillText('去袋', x + half / 2, y + height / 2)
     c.fillStyle = 'rgba(255,251,252,' + (0.72 + 0.28 * pos01).toFixed(3) + ')'
     c.fillText('装袋', x + half + half / 2, y + height / 2)
-    hit('wrap', x, y, width, height)
+    // 左右半区分别命中：点已选半区无动作，点另一半才切换
+    hit('wrap-off', x, y, half, height, true)
+    hit('wrap-on', x + half, y, half, height, true)
   }
 
   function actionRow(y, bagged, resetId = 'again') {
@@ -895,6 +897,117 @@ export function makePaper(view) {
     disk(x, y, 7.5, '#fffbfc')
     ring(x, y, 7.5, hot, 2)
     disk(x, y, 3.4, hot)
+  }
+
+  // ---------- 标志性反馈（碎壳「咔滋！」/ 揉满庆祝，纯中文、无触点圈） ----------
+  const SIG_DUR = { crack: 1100, full: 1600 }
+  const sigSeed = (i, k) => {
+    const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453
+    return v - Math.floor(v)
+  }
+  function signatureActive(toy, now = performance.now()) {
+    const sig = toy?.wear?.signature
+    return !!sig && now - sig.t >= 0 && now - sig.t < (SIG_DUR[sig.kind] || 1100)
+  }
+  function signatureFx(toy, cy, bagSize) {
+    const sig = toy?.wear?.signature
+    if (!sig) return false
+    const dur = SIG_DUR[sig.kind] || 1100,
+      age = performance.now() - sig.t
+    if (age < 0 || age >= dur) return false
+    const p = age / dur
+    const alpha = Math.min(1, age / 110) * (p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1)
+    // 字效弹入：easeOutBack 轻回弹
+    const popT = Math.min(1, age / 280),
+      pop = 0.55 + 0.45 * (1 + 2.2 * Math.pow(popT - 1, 3) + 1.2 * Math.pow(popT - 1, 2))
+    const colors = ['#ff5d81', '#e83e6b', '#ffb703', '#ffd166', '#fff3f6', '#ff8fab']
+    c.save()
+    c.globalAlpha = alpha
+    if (sig.kind === 'crack') {
+      // 粉色星光碎片：星芒 + 小碎片 + 圆点自主体向外迸开后缓落
+      for (let i = 0; i < 30; i++) {
+        const ang = sigSeed(i, 1) * 6.283,
+          r0 = bagSize * (0.2 + sigSeed(i, 2) * 0.2),
+          r = r0 + p * bagSize * (0.1 + sigSeed(i, 3) * 0.14),
+          x = 160 + Math.cos(ang) * r,
+          y = cy + Math.sin(ang) * r * 0.82 + p * p * 26,
+          s = 2.6 + sigSeed(i, 4) * 5.4,
+          col = colors[i % colors.length]
+        c.save()
+        c.globalAlpha = alpha * (0.55 + sigSeed(i, 5) * 0.45)
+        if (i % 3 === 0) spark(x, y, s, col, sigSeed(i, 6) * 1.2 + p * 1.6)
+        else if (i % 3 === 1) {
+          c.translate(x, y)
+          c.rotate(sigSeed(i, 6) * 6.283 + p * 3.2)
+          c.fillStyle = col
+          c.fillRect(-s * 0.55, -s * 0.22, s * 1.1, s * 0.44)
+        } else disk(x, y, s * 0.32, col)
+        c.restore()
+      }
+      // 「咔滋！」双色贴纸字：咔深、滋粉、叹号金，压在袋顶上方
+      c.save()
+      c.translate(160, cy - bagSize * 0.43)
+      c.rotate(-0.06)
+      c.scale(pop, pop)
+      const wText = drawStickerText(
+        c,
+        [
+          { t: '咔', style: 0, size: 46, dy: 1, rot: -0.035 },
+          { t: '滋', style: 1, size: 50, dy: -2, rot: 0.03 },
+        ],
+        -74,
+        0,
+        { font, linGrad },
+      )
+      c.font = '900 44px ' + font
+      c.textAlign = 'left'
+      c.textBaseline = 'middle'
+      c.lineJoin = 'round'
+      c.lineWidth = 7
+      c.strokeStyle = '#fff8fa'
+      c.strokeText('！', -74 + wText + 1, -3)
+      c.fillStyle = '#ffb703'
+      c.fillText('！', -74 + wText + 1, -3)
+      c.restore()
+    } else {
+      // 揉满庆祝：星屑小雨（爱心/星芒/圆点缓落，无圆圈）
+      for (let i = 0; i < 32; i++) {
+        const fall = (sigSeed(i, 1) + p * (0.75 + sigSeed(i, 2) * 0.5)) % 1,
+          x = 160 + (sigSeed(i, 3) - 0.5) * bagSize * 1.02 + Math.sin(p * 6 + i) * 4,
+          y = cy - bagSize * 0.46 + fall * bagSize * 1.0,
+          s = 3.4 + sigSeed(i, 4) * 5.6,
+          col = colors[i % colors.length]
+        c.save()
+        c.globalAlpha = alpha * (fall > 0.85 ? (1 - fall) / 0.15 : 0.95)
+        if (i % 3 === 0) heart(x, y, s * 0.72, col)
+        else if (i % 3 === 1) spark(x, y, s, col, sigSeed(i, 5) * 1.2 + p * 2)
+        else disk(x, y, s * 0.3, col)
+        c.restore()
+      }
+      // 「揉满啦！」粉色胶囊横幅
+      c.save()
+      c.translate(160, cy - bagSize * 0.44)
+      c.rotate(-0.025)
+      c.scale(pop, pop)
+      const pw = 154,
+        ph = 43
+      rect(-pw / 2, -ph / 2 + 3, pw, ph, ph / 2, 'rgba(190,70,110,0.35)')
+      const g = linGrad(0, -ph / 2, 0, ph / 2, [
+        [0, '#ff7d9c'],
+        [1, '#f43f6e'],
+      ])
+      rect(-pw / 2, -ph / 2, pw, ph, ph / 2, g, '#fff8fa', 2.4)
+      c.font = '900 25px ' + font
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillStyle = '#fffbfc'
+      c.fillText('揉满啦！', 0, 1)
+      spark(-pw / 2 + 4, -ph / 2 + 2, 8, '#ffd166', 0.3)
+      spark(pw / 2 - 6, ph / 2 - 3, 6.5, '#ffd166', 0.9)
+      c.restore()
+    }
+    c.restore()
+    return true
   }
 
   // ---------- 怎么玩弹窗（参考项目 dialog） ----------
@@ -1144,6 +1257,8 @@ export function makePaper(view) {
     actionRow,
     meter,
     demoRing,
+    signatureFx,
+    signatureActive,
     help,
     openHelp() {
       helpOpen = true

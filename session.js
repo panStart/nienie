@@ -56,6 +56,15 @@ export function createSession(
         unavailable()
       }
     }
+    // 标志性反馈双段震动：碎壳/揉满时短震两次，间隔约 150ms
+    if (kind === 'signature' || kind === 'full') {
+      lastBuzz = clock()
+      short()
+      setTimeout(() => {
+        if (!restoring && archive.data.haptics !== false) short()
+      }, 150)
+      return
+    }
     if (
       (typeof host.vibrateShort === 'function' && !current?.fruit) ||
       !big ||

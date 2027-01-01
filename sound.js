@@ -190,7 +190,7 @@ export function makeSound(host = dy) {
                 p.mode
               ]
             : ice
-              ? 'clink'
+              ? 'snapIce'
               : carbon
                 ? 'stream'
                 : p.dry
@@ -232,7 +232,7 @@ export function makeSound(host = dy) {
   // Two stable slots avoid allocating a map and key list on every move.
   const rubbing = {},
     filling = {}
-  const timbres = ['', 'crackle', 'melt', 'stream', 'rollDrop', 'shush', 'stretchEnd', 'ventLong']
+  const timbres = ['', 'crackle', 'melt', 'stream', 'rollDrop', 'shush', 'stretchEnd', 'ventShort']
   function bed(lane, key, gain) {
     if (!key) {
       if (lane.active) lane.audio.pause()
@@ -306,8 +306,19 @@ export function makeSound(host = dy) {
       const key = 'snapCoat' + (i % 3)
       voice(key, strength, false, shell[i % 3])
     },
+    // 专属咔滋声：脆壳咔声 + 延迟碎渣滋声双段；揉满换铃铛庆祝段
+    signature(kind) {
+      if (kind === 'full') {
+        voice('charm' + rnd(3), 0.55)
+        schedulePart({}, 'crackle', 0.3, 150)
+        schedulePart({}, 'snapCoat' + rnd(3), 0.32, 285)
+      } else {
+        voice('snapCoat' + rnd(3), 0.62)
+        schedulePart({}, 'crackle', 0.42, 115)
+      }
+    },
     air(long, gain) {
-      voice(long ? 'ventLong' : 'ventShort', gain)
+      voice('ventShort', gain)
     },
     encounter(item, event, gain) {
       if (event === 'return' || event === 'open')

@@ -94,12 +94,24 @@ export function tension(fibers, step) {
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
     if (d <= f.rest * 1.24) continue
     const fatigue = Math.min(1, (a.worked + b.worked) * 0.58)
-    if (d > f.limit * (1 - (f.exposed ? 0.24 : 0.55) * fatigue)) {
+    const snapAt = f.limit * (1 - (f.exposed ? 0.24 : 0.42) * fatigue)
+    if (d > snapAt) {
       f.broken = true
       f.recoil = 1
+      // A snapped strand whips back into its own root instead of
+      // vanishing: each end recoils away from the break point, the
+      // exposed (longer, thinner) strands snapping hardest.
+      const whip = (f.exposed ? 0.016 : 0.009) / d
+      if (a.loose) { a.vx -= dx * whip; a.vy -= dy * whip; a.vz += 0.004 }
+      if (b.loose) { b.vx += dx * whip; b.vy += dy * whip; b.vz += 0.004 }
       continue
     }
-    const pull = Math.min(0.006, (d - f.rest * 1.24) * 0.023) * step / d
+    // Necking: the strand thins as it stretches, so its pull first
+    // rises, then falls away as the waist gives up near the snap
+    // point. A constant spring read as rubber, not as a food thread.
+    const stretch = d / snapAt
+    const neck = Math.max(0.12, 1 - stretch ** 4)
+    const pull = Math.min(0.006, (d - f.rest * 1.24) * 0.023) * (0.35 + 0.65 * neck) * step / d
     const u = a.loose ? pull * (1 - a.traction) : 0
     const v = b.loose ? pull * (1 - b.traction) : 0
     a.x += dx * u
